@@ -167,6 +167,22 @@ Must ($w.WaitForExit(60000) -and $w.ExitCode -in 0, 2) "ogohlantiriş Windowsga 
 Must ((Get-Item $tarix).LastWriteTimeUtc -gt $old) 'kunlik öqiş oynasiz ham yozildi'
 $env:CHINNI_TRIAL = $null
 
+# Soat yonidagi panel: avval tinç, keyin protsessor ataylab band qilinadi.
+$env:CHINNI_TRIAL = '1'
+function Panel($name) {
+  Remove-Item "$local\Chinni\sekin.json" -ErrorAction SilentlyContinue
+  $w = Start-Process $Exe -ArgumentList '--tray' -PassThru; Start-Sleep 7; Shot $name
+  Must ($w.WaitForExit(20000) -and $w.ExitCode -eq 0) 'panel oçildi va yopildi'
+  $v = Get-Content "$local\Chinni\sekin.json" -Raw -Encoding utf8 | ConvertFrom-Json
+  Write-Host ("     {0} | {1} | {2} | CPU {3:p0}, xotira {4:p0}, disk {5:p0} | {6}" -f $v.verdict.cause, $v.verdict.title, $v.verdict.text, $v.load.cpu, $v.load.memory, $v.load.disk, ($v.verdict.top.name -join ', ')); $v
+}
+$v = Panel 'panel'
+Must ($v.load.memory -gt 0 -and $v.load.programs.Count -gt 10) 'panel kompyuterni köryapti'
+$burn = 1..(2 * $env:NUMBER_OF_PROCESSORS) | ForEach-Object { Start-Process pwsh -ArgumentList '-NoProfile', '-Command', 'while ($true) {}' -PassThru -WindowStyle Hidden }
+Start-Sleep 3; $v = Panel 'panel-band'; $burn | Stop-Process -Force
+Must ($v.verdict.cause -eq 'cpu' -and $v.verdict.top[0].name -eq 'PowerShell') 'sekinlaştirgan dastur topildi'
+$env:CHINNI_TRIAL = $null
+
 # Haqiqiy disk: faqat qaraladi.
 $env:CHINNI_SANDBOX = $null
 $local = $env:LOCALAPPDATA

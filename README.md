@@ -16,6 +16,8 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
 - **Haftalik tekşiruv** (özingiz yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
 
+- **Soat yonidagi belgi** (özingiz yoqsangiz): bossangiz, kompyuter hozir nega sekin ekanini aytadi: xotira, protsessor, disk yoki batareya tejaş, va qaysi dastur sabab. Heç narsani özi yopmaydi.
+
 ## Heç narsa özi öçmaydi
 - Tozalangan narsa avval Çinni Savatiga köçadi (`%LOCALAPPDATA%\Chinni\Savat`, boşqa diskda `Chinni Savati`), undan joyiga qaytarsa böladi. Joy Savatdan butunlay öçirilgaç böşaydi, u alohida söraladi.
 - Windowsning öz Savati işlatilmaydi: u siğmagan narsani indamay butunlay öçiradi.
