@@ -8,7 +8,7 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **Katta fayllar:** 100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar.
 - **Dasturlar:** dasturni öz öçirgiçi olib taşlaydi, keyin undan `AppData` da qolgan papkalar topiladi va Savatga köçadi. Nomi aynan mos kelmasa yoki boşqa dastur işlatsa, taklif qilinmaydi. `Program Files`, `ProgramData` va registrga tegilmaydi.
 - **Qidiruv:** oddiy gap bilan, masalan “1 GB dan katta eski videolar” yoki “yuklanmalardagi eski arxivlar”. Özbek, rus va ingliz tilida, qoidalar bilan işlaydi: AI modeli ham, internet ham yöq. Fayllarning faqat nomi, hajmi va sanasi qaraladi.
-- **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani.
+- **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani. Ölçaş paytida eng katta papkalar darrov körinib boradi; bir faylning ikki nomi (WinSxS) bir marta sanaladi.
 - **Disk tarixi:** oxirgi 30 kunda diskni kunma-kun nima töldirgani va şu tezlikda neça kunda tölişi. Birinçi kuni fayllar paydo bölgan sanadan tiklanadi, keyingi kunlar aniq farq bilan yoziladi. Yozuv faqat şu kompyuterda (`tarix.json`).
 - **Bir xil fayllar:** foydalanuvçi papkasi va boşqa içki disklarda (masalan, D). Oxirgi nusxa heç qaçon ketmaydi.
 - **AI nusxalari:** Claude Code, Cursor, Codex kabi agentlar qoldirgan loyiha nusxalari (git worktree). Saqlanmagan fayli, heç bir brançda yöq commiti, tugallanmagan merge yoki içida boşqa loyihasi borlariga tegilmaydi. Köçirişdan oldin hammasi git orqali qayta tekşiriladi.

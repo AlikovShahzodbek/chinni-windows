@@ -172,7 +172,7 @@ func keepDiary(w core.Workspace, now time.Time, trial bool) {
 		return
 	}
 	calm(true)
-	_, r := core.Survey(w, true, nil)
+	_, r := core.Survey(w, true, nil, nil)
 	calm(false)
 	// The app may have written meanwhile.
 	if due(false) {

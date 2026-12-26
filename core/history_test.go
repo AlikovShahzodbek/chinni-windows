@@ -41,7 +41,7 @@ func TestTheFirstReadingLooksBack(t *testing.T) {
 	p.born(p.put(filepath.Join(p.w.Home, "Downloads", "c"), 40_000_000, 50), 50)
 	p.born(p.put(filepath.Join(p.w.Home, "Downloads", "d"), 1_000_000, 3), 3)
 	p.born(p.put(filepath.Join(p.w.Drive, "pagefile.sys"), 21_000_000, 0), 0)
-	tree, r := Survey(p.w, true, nil)
+	tree, r := Survey(p.w, true, nil, nil)
 	total := int64(0)
 	for _, n := range r.Sizes {
 		total += n
