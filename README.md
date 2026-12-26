@@ -2,6 +2,13 @@
 
 C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/AlbatrosPromotions/chinni) ğoyasi va xavfsizlik qoidalari asosida Windows uçun qaytadan yozilgan. Bitta `Chinni.exe`, örnatiş va administrator huquqi kerak emas.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/tun.png">
+  <img src="docs/kun.png" alt="Çinni oynasi: disk nuqtali halqa körinişida, yonida böş joy va tozalaş tugmasi">
+</picture>
+
+Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalangan nuqtalar halqadan uzilib Savat orbitasiga ötadi, Savat böşatilgaç böş joyga aylanadi. Animatsiya biroz tegilmasa töxtaydi, Windowsda animatsiya öçirilgan bölsa umuman yurmaydi. Rangi Windowsning kunduzgi yoki tungi körinişiga ergaşadi. (Rasmdagi raqamlar namuna.)
+
 ## Nima qiladi
 - **Keraksiz fayllar:** Temp, brauzer va ilovalar keşi, xato hisobotlari, qolib ketgan yangilanişlar.
 - **Dasturçi axlati:** npm, Gradle, NuGet, pip, Android, Unity, kod muharrirlari, AI modellar.
@@ -14,9 +21,8 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **AI nusxalari:** Claude Code, Cursor, Codex kabi agentlar qoldirgan loyiha nusxalari (git worktree). Saqlanmagan fayli, heç bir brançda yöq commiti, tugallanmagan merge yoki içida boşqa loyihasi borlariga tegilmaydi. Köçirişdan oldin hammasi git orqali qayta tekşiriladi.
 - **Muzlatgich:** ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi (`Chinni Muzlatgich` papkasi, loyiha turgan diskda) va bir bosişda joyiga qaytaradi. Zip Çinnisiz ham oçiladi.
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
-- **Haftalik tekşiruv** (özingiz yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
-
-- **Soat yonidagi belgi** (özingiz yoqsangiz): bossangiz, kompyuter hozir nega sekin ekanini aytadi: xotira, protsessor, disk yoki batareya tejaş, va qaysi dastur sabab. Heç narsani özi yopmaydi.
+- **Haftalik tekşiruv** (Sozlamalarda yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
+- **Soat yonidagi belgi** (Sozlamalarda yoqsangiz): bossangiz, kompyuter hozir nega sekin ekanini aytadi: xotira, protsessor, disk yoki batareya tejaş, va qaysi dastur sabab. Heç narsani özi yopmaydi.
 
 ## Heç narsa özi öçmaydi
 - Tozalangan narsa avval Çinni Savatiga köçadi (`%LOCALAPPDATA%\Chinni\Savat`, boşqa diskda `Chinni Savati`), undan joyiga qaytarsa böladi. Joy Savatdan butunlay öçirilgaç böşaydi, u alohida söraladi.

@@ -4,20 +4,24 @@
 <meta charset="utf-8">
 <title>Çinni</title>
 <meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#e6eefa" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#222d45" media="(prefers-color-scheme:dark)">
 <style>
-:root{color-scheme:light dark;--bg:#f2f4f8;--sheet:#fefeff;--head:#f7f8f9;--ink:#1b1d22;--soft:#575c66;--line:#e4e7ec;--glaze:#1b4da3;--mark:#1b4da3;--warn:#a84a14;--hover:rgba(20,41,89,.05);--track:#dde2ea;--shadow:0 1px 2px rgba(20,41,89,.05),0 6px 22px rgba(20,41,89,.07);--p0:#0e3e86;--p1:#2a63ba;--p2:#5586d2;--p3:#85a9e2}
-@media(prefers-color-scheme:dark){:root{--bg:#14161a;--sheet:#1e2024;--head:#23252a;--ink:#eceef2;--soft:#a5abb6;--line:#30333a;--mark:#85b0fa;--warn:#f2a86b;--hover:rgba(255,255,255,.06);--track:#363a42;--shadow:none;--p0:#afccf9;--p1:#78a5ec;--p2:#4a7fd3;--p3:#2c5ca5}}
+:root{color-scheme:light dark;--bg:#eef2f8;--mica:linear-gradient(120deg,#e6eefa,#f4f4f7 60%);--sheet:#fdfdfe;--head:#f5f7fa;--edge:rgba(0,0,0,.08);--ink:#1b1b1b;--soft:#4f5663;--line:rgba(0,0,0,.07);--glaze:#0067c0;--onglaze:#fff;--mark:#0067c0;--warn:#b3380a;--hover:rgba(0,0,0,.05);--track:#d5dbe5;--shadow:0 2px 6px rgba(20,35,70,.06);--p0:#003e73;--p1:#0067c0;--p2:#4a97d9;--p3:#9cc3e6;
+--r0:#003e73;--r1:#0067c0;--r2:#6fa3d4;--r3:#d8420b;--r5:#c2cad7;--r6:#1f9d57;--tick:#8b97aa;--ice:#5cc8e8}
+@media(prefers-color-scheme:dark){:root{--bg:#1a2030;--mica:radial-gradient(900px 600px at 20% 0,#24324f,#1a2030 70%);--sheet:#273046;--head:#2d3750;--edge:rgba(255,255,255,.09);--ink:#fff;--soft:#c5cad6;--line:rgba(255,255,255,.08);--glaze:#4cc2ff;--onglaze:#00233a;--mark:#4cc2ff;--warn:#ffa07a;--hover:rgba(255,255,255,.07);--track:#3c4761;--shadow:0 4px 14px -6px rgba(0,0,0,.4);--p0:#4cc2ff;--p1:#2b88d8;--p2:#7f9bd1;--p3:#56688c;
+--r0:#4cc2ff;--r1:#2b88d8;--r2:#7f9bd1;--r3:#ff8a5c;--r5:#465066;--r6:#8ff5d2;--tick:#6f7f9e;--ice:#bdf3ff}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:252px 1fr;user-select:none;overflow:hidden}
+body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--mica) fixed var(--bg);color:var(--ink);display:grid;grid-template-columns:244px 1fr;user-select:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
 button:disabled{cursor:default;opacity:.45}
 :focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:8px}
-nav{display:flex;flex-direction:column;padding:26px 14px 20px;gap:2px;min-height:0}
-nav h1{font:600 21px "Segoe UI Variable Display","Segoe UI",sans-serif;margin:0 12px 16px}
-nav button{display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:9px}
+nav{display:flex;flex-direction:column;padding:16px 8px 12px;gap:2px;min-height:0;overflow:auto;scrollbar-width:none}
+nav h1{display:flex;align-items:center;gap:10px;font:600 17px "Segoe UI Variable Display","Segoe UI",sans-serif;margin:0 12px 12px}nav h1 img{width:24px;height:24px}
+nav button{display:flex;gap:12px;align-items:center;padding:0 12px;min-height:36px;border-radius:5px;position:relative;flex:none}
 nav button:hover{background:var(--hover)}
-nav button[aria-current=page]{background:var(--sheet);box-shadow:var(--shadow);font-weight:600}
+nav button[aria-current=page]{background:var(--hover)}nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--mark);animation:mark .25s ease-out}@keyframes mark{from{scale:1 .2}}
 nav button span{flex:1;white-space:nowrap}
 nav small{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -28,14 +32,12 @@ nav svg{color:var(--soft)}nav [aria-current=page] svg,.row>svg{color:var(--mark)
 .bar i{display:block;height:100%;border-radius:3px;background:var(--mark)}
 .bar.low i{background:var(--warn)}
 main{display:flex;flex-direction:column;min-height:0;min-width:0;padding:26px 28px 0 14px}
-header{display:flex;align-items:center;gap:20px;margin-bottom:16px;min-height:92px}
+header{display:flex;align-items:center;gap:20px;margin-bottom:16px;min-height:64px}
 header>div{flex:1;min-width:0}
 h2{font:600 28px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:0}
-h2.big{font-size:46px;font-variant-numeric:tabular-nums}h2.big em{font-size:22px;font-style:normal;color:var(--soft)}
 header p{margin:4px 0 0;color:var(--soft);max-width:64ch}
-header img{width:92px;height:92px;filter:drop-shadow(0 5px 9px rgba(20,41,89,.22))}
 .words{color:var(--mark);font-weight:600}.words:hover{text-decoration:underline}
-.sheet{background:var(--sheet);border-radius:14px;box-shadow:var(--shadow);overflow:auto;min-height:0;margin-bottom:22px}
+.sheet{background:var(--sheet);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);overflow:auto;min-height:0;margin-bottom:22px}
 .group{background:var(--head);padding:8px 20px;font-size:12px;font-weight:600;color:var(--soft);display:flex;justify-content:space-between;position:sticky;top:0;z-index:1}
 .row{display:flex;align-items:center;gap:16px;padding:12px 20px;width:100%;border-top:1px solid var(--line)}
 .group+.row,.row:first-child{border-top:0}
@@ -52,32 +54,44 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--glaze);flex:none;
 .see{color:var(--soft);padding:6px;border-radius:7px}.see:hover{background:var(--hover);color:var(--mark)}
 footer{display:flex;align-items:center;gap:16px;padding:0 6px 22px}
 footer div{flex:1}footer b{font-weight:600;display:block}footer span{color:var(--soft);font-size:13px}
-.go{background:var(--glaze);color:#fff;font-weight:600;padding:10px 24px;border-radius:22px;white-space:nowrap}
-.go:hover:not(:disabled){filter:brightness(1.13)}
-.plain{padding:9px 18px;border-radius:20px;background:var(--hover);font-weight:600;white-space:nowrap}
+.go{background:var(--glaze);color:var(--onglaze);font-weight:600;padding:8px 22px;min-height:36px;border-radius:5px;text-align:center;white-space:nowrap}
+.go:hover:not(:disabled){filter:brightness(1.08)}.go:active:not(:disabled),.plain:active:not(:disabled){scale:.98}
+.plain{padding:7px 16px;border-radius:5px;border:1px solid var(--edge);background:var(--hover);font-weight:600;white-space:nowrap}
 .plain:hover:not(:disabled){background:var(--track)}
 .empty{padding:56px 24px;text-align:center;color:var(--soft)}.empty b{display:block;color:var(--ink);font-size:18px;font-weight:600;margin-bottom:4px}.empty .go{margin-top:20px}
-.start{margin:auto;text-align:center;max-width:460px;padding-bottom:50px}
-.start img{width:250px;height:250px;filter:drop-shadow(0 12px 24px rgba(20,41,89,.28))}
-.start.on img{animation:turn 14s linear infinite}@keyframes turn{to{rotate:360deg}}
-@media(prefers-reduced-motion:reduce){.start.on img{animation:none}}
-.start h2{margin:26px 0 6px}.start p{color:var(--soft);margin:0 0 22px;overflow:hidden;text-overflow:ellipsis}
-#b-l{width:440px;max-width:90%;margin:6px auto 0}.live{display:flex;align-items:center;gap:12px;text-align:left;font-size:13px;margin-top:9px}.live span{width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live .bar{flex:1;margin:0}.live small{width:64px;text-align:right;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
-.start .path{white-space:nowrap;font-size:12px;height:18px;direction:ltr}
-.said{background:var(--sheet);border-radius:14px;box-shadow:var(--shadow);padding:14px 20px;margin-bottom:14px;display:flex;gap:16px;align-items:center}
+.live{display:flex;align-items:center;gap:12px;font-size:13px;margin-top:9px}.live span{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live .bar{flex:1;margin:0}.live small{width:58px;text-align:right;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
+.home{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:20px;padding-bottom:22px}
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:0;min-width:0}
+.ring{position:relative;flex:1;min-height:0;width:100%}.ring canvas{position:absolute;inset:0;width:100%;height:100%}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.mid b{font:600 clamp(34px,8.5vh,76px)/1 "Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}.mid b.long{font-size:clamp(24px,5vh,42px)}.mid span{color:var(--soft);margin-top:6px}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:13px;color:var(--soft)}.keys span{display:flex;align-items:center;gap:7px}.keys i{width:10px;height:10px;border-radius:50%}.keys b{color:var(--ink);font-weight:600}
+.card{align-self:start;max-height:100%;overflow:auto;background:var(--sheet);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);padding:20px}
+.card h2{margin-bottom:8px}.card p{margin:0 0 12px;color:var(--soft)}.card .free{font-size:44px;line-height:1.05;font-variant-numeric:tabular-nums;margin:0 0 4px}.card .free em{font-size:19px;font-style:normal}
+.card .row{padding:0;min-height:46px;gap:12px}.card .row:first-of-type{border-top:1px solid var(--line)}.card .row .n{font-size:14px}.card .row>svg:last-child{width:14px;color:var(--soft)}
+.card .go,.card .plain{display:block;width:100%;margin-top:14px;text-align:center}.card .go+.plain{margin-top:8px}.card small.sub{display:block;margin-top:8px;color:var(--soft);font-size:12px}
+.card .path{font-size:12px;height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .said{box-shadow:none;background:var(--hover);padding:12px 14px;flex-wrap:wrap;gap:8px}.card .said>div{flex-basis:100%}.card .said button{width:auto;margin:0!important;flex:1}
+.switch{appearance:none;width:40px!important;height:20px!important;border-radius:10px;border:1px solid var(--soft);position:relative;transition:background .15s}.switch::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--soft);transition:translate .15s}.switch:checked{background:var(--glaze);border-color:var(--glaze)}.switch:checked::after{translate:20px;background:var(--onglaze)}
+main.in>*{animation:in .28s cubic-bezier(.1,.9,.2,1)}@keyframes in{from{opacity:0;translate:0 14px}}
+main.in .sheet .bar i,main.in .chart i{animation:grow .7s cubic-bezier(.1,.9,.2,1)}@keyframes grow{from{width:0}}main.in .days i{animation-name:rise}@keyframes rise{from{height:0}}
+.said.new{animation:in .35s cubic-bezier(.1,.9,.2,1)}
+@media(max-width:980px){.home{grid-template-columns:minmax(0,1fr) 290px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}}
+.said{background:var(--sheet);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);padding:14px 20px;margin-bottom:14px;display:flex;gap:16px;align-items:center}
 .said>div{flex:1;min-width:0}.said b{font-weight:600}.said p{margin:2px 0 0;color:var(--soft);font-size:13px}
 .crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--soft)}
 .part{position:relative}.part .bar{margin:6px 0 0;height:6px;max-width:100%}
 .up{color:var(--warn)!important;font-weight:600!important}
-dialog{border:0;border-radius:16px;padding:24px;max-width:440px;background:var(--sheet);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
-dialog::backdrop{background:rgba(10,16,30,.4)}
+dialog{border:0;border-radius:8px;padding:24px;max-width:440px;background:var(--sheet);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,16,30,.45)}dialog[open]{animation:pop .18s ease-out}@keyframes pop{from{opacity:0;scale:.96}}
 dialog h3{margin:0 0 8px;font:600 18px "Segoe UI Variable Display","Segoe UI",sans-serif}dialog p{margin:0 0 20px;color:var(--soft)}
 dialog div{display:flex;justify-content:flex-end;gap:10px}
 .wide{flex:1}
 .chart{padding:26px 20px 14px}.chart p{margin:10px 0 0;color:var(--soft);font-size:12px}
 .days{display:flex;height:150px;border-bottom:1px solid var(--track)}
 .days button{flex:1;height:100%;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 1px;border-radius:4px 4px 0 0}
-.days i{display:block;width:100%;max-width:22px;background:var(--mark);border-radius:4px 4px 0 0}
+.days i{display:block;width:100%;max-width:22px;background:var(--mark);border-radius:3px 3px 0 0}
 .days .old i{opacity:.45}.days:has([aria-pressed=true]) [aria-pressed=false] i{opacity:.25}.days [aria-pressed=true] i{opacity:1}
 .days small{font-size:12px;color:var(--soft);white-space:nowrap;margin-bottom:3px}
 .days button:hover{background:var(--hover)}
@@ -85,7 +99,7 @@ dialog div{display:flex;justify-content:flex-end;gap:10px}
 .days button:nth-child(-n+5)::after{left:0!important;translate:0!important}.days button:nth-last-child(-n+5)::after{left:auto!important;right:0;translate:0!important}
 .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:5px}
 .asks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;align-items:center}.asks span{background:var(--hover);border-radius:14px;padding:4px 12px;font-size:13px}.asks s{color:var(--soft);font-size:13px}.asks .find{margin:0;width:100%;font-size:16px;padding:12px 16px}
-.find{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin:0 0 14px;width:280px;user-select:text}
+.find{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--line);border-radius:5px;border-bottom:2px solid var(--mark);padding:9px 14px;margin:0 0 14px;width:280px;user-select:text}
 </style>
 </head>
 <body>
@@ -126,6 +140,7 @@ const shapes={
   basket:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   watch:"M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
   slow:"M4 18a9 9 0 1 1 16 0M12 14l4-5",
+  settings:"M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h12M20 12h0",
   see:"M3 7h6l2 2h10v10H3zM3 7V5h6",
   go:"M9 5l7 7-7 7",
 }
@@ -154,6 +169,7 @@ const sections={
   freezer:{name:"Muzlatgich",about:"Ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi, kerak bölsa joyiga qaytaradi. Zip asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi."},
   history:{name:"Disk tarixi",about:"Diskni kunma-kun nima töldirgani. Yozuv faqat şu kompyuterda turadi, heç narsa öçirilmaydi."},
   windows:{name:"Windowsning özi",about:"Bularni Çinni özi öçirmaydi: Windowsning rasmiy vositasi yoki öz dasturi tozalaydi, Savatga tuşmaydi."},
+  settings:{name:"Sozlamalar",about:"Ikkalasini ham istagan payt öçirsa böladi."},
   basket:{name:"Savat",about:"Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi."},
 }
 let state=null,view="all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null,asked="",answer=null,asking=0
@@ -169,6 +185,143 @@ const of=s=>s==="agents"?state.agents||[]:state.items.filter(i=>i.section===s)
 const extra=()=>(state.copies||[]).reduce((n,c)=>n+c.size*(c.files.length-1),0)
 const chosen=s=>s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="search"?(answer?.items||[]).filter(i=>!i.open&&ticks.get(i.id)):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
 
+// The disk as 2370 dots, each the same share of it. Dots move only when bytes have: what is cleaned leaves the ring
+// for the orbit of the basket, what is erased from there comes back as free space.
+let whole=null
+const ring=(()=>{
+  const RAYS=237,ROWS=10,N=RAYS*ROWS,TAU=Math.PI*2,WINDOWS=0,PROGRAMS=1,FILES=2,JUNK=3,BASKET=4,FREE=5
+  const rnd=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v)}
+  const mix=(a,b,k)=>a+(b-a)*k,held=v=>Math.max(0,Math.min(1,v)),ease=k=>k<.5?2*k*k:1-2*(1-k)*(1-k)
+  const dots=Array.from({length:N},(_,i)=>({q:rnd(i),q2:rnd(i+7000),was:FREE,now:FREE,at:-99,fresh:false}))
+  const canvas=el("canvas",{role:"img"}),c=canvas.getContext("2d"),number=el("b"),under=el("span")
+  const box=el("div",{class:"ring"},canvas,el("div",{class:"mid"},number,under)),keys=el("div",{class:"keys"})
+  const still=matchMedia("(prefers-reduced-motion:reduce)"),dark=matchMedia("(prefers-color-scheme:dark)"),at={x:-1e4,y:-1e4}
+  let colors=null,clock=0,last=0,frame=0,until=0,skip=false,cost=0,born=-1,first=true,free=null,share=null,scanned=null
+
+  // How the disk is divided now. While something is being moved, the bytes moved so far are counted already.
+  function sizes(){
+    const here=x=>(x.path||"").toUpperCase().startsWith(state.drive.toUpperCase()),used=state.total-state.free
+    let basket=sum(state.basket.filter(here)),junk=state.scanned?sum(chosen("all")):0,open=state.free
+    const moved=busy&&!busy.of?busy.bytes:0
+    if(moved&&busy.what==="clean"){const n=Math.min(moved,used-basket);basket+=n;junk=Math.max(0,junk-n)}
+    if(moved&&busy.what==="erase"){const n=Math.min(moved,basket);basket-=n;open+=n}
+    if(moved&&busy.what==="restore")basket-=Math.min(moved,basket)
+    const rest=Math.max(0,state.total-open-basket-junk),out=[0,0,rest,junk,basket,open]
+    if(whole){
+      const of=t=>whole.parts.filter(p=>t.test(p.name)).reduce((n,p)=>n+p.size,0)
+      out[0]=Math.min(rest,whole.closed+of(/^(windows|recovery|perflogs|pagefile|hiberfil|swapfile|system volume|\$)/i));out[1]=Math.min(rest-out[0],of(/^program/i));out[2]=rest-out[0]-out[1]
+    }
+    return out
+  }
+  function set(){
+    if(!state)return
+    const s=sizes(),now=clock,edges=[];let sofar=0
+    for(const n of s){sofar+=n;edges.push(Math.round(N*sofar/state.total))}
+    const again=state.scanned!==scanned;scanned=state.scanned
+    let role=0,moves=0
+    dots.forEach((d,i)=>{
+      while(role<FREE&&i>=edges[role])role++
+      if(again)d.fresh=false
+      if(d.now===role)return
+      d.was=first||still.matches?role:d.now;d.now=role;d.at=now+(d.was===BASKET||role===BASKET?d.q*.9:d.q*.15);moves++
+      d.fresh=role===FREE&&d.was===BASKET
+    })
+    if(first){first=false;born=still.matches?-99:now}
+    const name=whole?["Windows va tizim","Dasturlar","Fayllar"]:[null,null,"Band"]
+    keys.replaceChildren(...[...name,"Keraksiz","Savatda","Böş"].map((n,i)=>n&&s[i]>0?el("span",{},el("i",{style:`background:var(--r${i===BASKET?3:i})`+(i===BASKET?";opacity:.55":"")}),n,el("b",{},size(s[i]))):null).filter(Boolean),
+      ...(whole||busy||!state.scanned?[]:[el("button",{class:"words",onclick:()=>post("/map")},"Nima egallaganini ölçaş")]))
+    canvas.setAttribute("aria-label",`${state.drive} diskining ${Math.round(100*(1-s[FREE]/state.total))} foizi band, ${size(s[FREE])} böş`)
+    goal.free=s[FREE];goal.share=1-s[FREE]/state.total
+    if(moves)wake(5)
+    tell()
+  }
+  const goal={free:0,share:0}
+  // The numbers run after the dots.
+  function tell(){
+    if(!state)return
+    if(free===null||still.matches){free=goal.free;share=goal.share}
+    const working=busy&&!["clean","erase","restore"].includes(busy.what)
+    let text=Math.round(100*share)+"%",about="band"
+    if(working){text=busy.of?Math.min(99,Math.floor(100*busy.bytes/busy.of))+"%":busy.bytes?size(busy.bytes):"…";about=busy.of?"bajarildi":busy.bytes?"körib çiqildi":""}
+    if(number.textContent!==text){number.textContent=text;number.className=text.length>5?"long":""}
+    if(under.textContent!==about)under.textContent=about
+    const f=document.getElementById("free");if(f&&f.textContent!==size(free))f.textContent=size(free)
+  }
+
+  function paint(t){
+    const r=Math.min(devicePixelRatio||1,2),W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return
+    if(canvas.width!==Math.round(W*r)||canvas.height!==Math.round(H*r)){canvas.width=Math.round(W*r);canvas.height=Math.round(H*r)}
+    c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,W,H)
+    if(!colors){const s=getComputedStyle(document.documentElement);colors=Object.fromEntries(["r0","r1","r2","r3","r5","r6","tick","ice","mark","ink","soft"].map(n=>[n,s.getPropertyValue("--"+n).trim()]))}
+    const R=Math.min(W,H)*.43,X=W/2,Y=H/2,r0=R*.56,turn=-Math.PI/2+t*.02,ink=[colors.r0,colors.r1,colors.r2,colors.r3,colors.r3,colors.r5]
+    const what=busy?.what,cold=what==="freeze"||what==="thaw",beam=turn+t*(busy?2.2:.45),shown=held((t-born)/1.5)*1.08
+    const lit=busy?.of?busy.bytes/busy.of:1,heaps=new Map
+    const put=(color,x,y,z,a)=>{const k=color+"|"+a;let h=heaps.get(k);if(!h)heaps.set(k,h={color,a,p:[]});h.p.push(x,y,z)}
+    for(let i=0;i<N;i++){
+      const d=dots[i],ray=Math.floor(i/ROWS),row=i%ROWS,f=ray/RAYS;if(f>shown)continue
+      const an=turn+f*TAU,far=(r0+(R-r0)*(row+.5)/ROWS)+Math.sin(f*TAU*5+t*1.2)*R*.006
+      const base=role=>(role===FREE?.72:1)*far*.0098
+      let a=an,q=far,z=base(d.now),color=d.now===FREE&&d.fresh?colors.r6:ink[d.now],alpha=1
+      if(d.now===JUNK){q+=R*.03+(busy||!live()?0:Math.sin(t*6+d.q*40)*R*.004)}
+      // Where a dot of the basket circles.
+      const round=k=>{a=an+k*(3.2+d.q*TAU)+t*.4*k;q=mix(far,R*(.4+d.q2*.075),k)+Math.sin(k*Math.PI)*R*.14*d.q2;z=mix(base(JUNK),R*.0062,k)}
+      const age=t-d.at
+      if(d.now===BASKET)round(d.was===BASKET?1:ease(held(age/2.2)))
+      else if(d.was===BASKET&&age<2.6){
+        if(d.now===FREE){
+          if(age<1.1){round(1);const e=ease(held(age/1.1));a+=e*2;z*=1-e;color=colors.r3}
+          else{const k=held((age-1.1)/.9);z*=k*(1+Math.sin(k*Math.PI)*1.5)}
+        }else{round(1-ease(held(age/2.2)));color=ink[JUNK]}
+      }else if(d.was!==d.now&&age<.5)z*=1+Math.sin(held(age/.5)*Math.PI)*.8
+      if(d.now!==BASKET){
+        let behind=((beam-an)%TAU+TAU)%TAU
+        if(busy&&behind<.6)z*=1+(1-behind/.6)*.9
+        if(cold&&f<lit&&d.now!==FREE){color=colors.ice;q=mix(q,(r0+R)/2,.35)}
+        else if(busy?.of&&f>lit&&d.now!==FREE)alpha=.35
+      }
+      let x=X+Math.cos(a)*q,y=Y+Math.sin(a)*q
+      const dx=x-at.x,dy=y-at.y,near=Math.hypot(dx,dy),reach=R*.24
+      if(near<reach&&near>0){const u=(1-near/reach)**2*R*.14;x+=dx/near*u;y+=dy/near*u}
+      if(z>.05)put(color,x,y,z,alpha)
+    }
+    for(const h of heaps.values()){c.globalAlpha=h.a;c.fillStyle=h.color;c.beginPath();for(let i=0;i<h.p.length;i+=3){c.moveTo(h.p[i]+h.p[i+2],h.p[i+1]);c.arc(h.p[i],h.p[i+1],h.p[i+2],0,TAU)}c.fill()}
+    c.lineCap="round";c.lineWidth=1
+    // A scale in gigabytes around it.
+    const gb=state.total/G,step=[5,10,20,25,50,100,200,250,500,1000].find(n=>gb/n<=13)||2000,small=step/10
+    c.strokeStyle=colors.tick;c.fillStyle=colors.soft;c.font='12px "Segoe UI Variable Text","Segoe UI",sans-serif';c.textAlign="center";c.textBaseline="middle"
+    for(let i=0;i*small<gb;i++){const a=turn+i*small/gb*TAU,big=i%10===0&&(i===0||gb-i*small>step*.35),q=R*1.05;c.globalAlpha=big?1:.45;c.beginPath();c.moveTo(X+Math.cos(a)*q,Y+Math.sin(a)*q);c.lineTo(X+Math.cos(a)*(q+R*(big?.032:.013)),Y+Math.sin(a)*(q+R*(big?.032:.013)));c.stroke();if(big&&R>130)c.fillText(i*small,X+Math.cos(a)*R*1.125,Y+Math.sin(a)*R*1.125)}
+    c.globalAlpha=1
+    if(live()||busy){c.strokeStyle=cold?colors.ice:colors.mark;c.lineWidth=R*.024;for(let j=0;j<26;j++){const b=beam-j*.022;c.globalAlpha=(busy?.22:.12)*(1-j/26);c.beginPath();c.moveTo(X+Math.cos(b)*r0*.98,Y+Math.sin(b)*r0*.98);c.lineTo(X+Math.cos(b)*R*1.01,Y+Math.sin(b)*R*1.01);c.stroke()}c.globalAlpha=1}
+  }
+
+  // It must not itself be what slows the computer: without work or a hand on the mouse it soon stands still.
+  const live=()=>!still.matches&&cost<14
+  const slack=.02
+  function step(now){
+    frame=0
+    if(document.hidden||!box.isConnected||!state)return
+    const gone=Math.min(.05,(now-last)/1000);last=now
+    const moving=clock<until||busy
+    skip=!moving&&!skip
+    clock+=gone
+    if(free!==null&&!still.matches){const k=1-Math.exp(-gone*2.2);free+=(goal.free-free)*k;share+=(goal.share-share)*k;if(Math.abs(goal.free-free)<M*slack*50)free=goal.free;tell()}
+    if(!skip){const b=performance.now();paint(clock);cost=cost*.95+(performance.now()-b)*.05}
+    if(!still.matches&&(moving||(performance.now()<rest&&live())))frame=requestAnimationFrame(step)
+  }
+  let rest=0
+  function wake(seconds=0){
+    until=Math.max(until,clock+seconds);rest=performance.now()+20000
+    if(!frame){last=performance.now();frame=requestAnimationFrame(step)}
+  }
+  canvas.addEventListener("pointermove",e=>{const b=canvas.getBoundingClientRect();at.x=e.clientX-b.left;at.y=e.clientY-b.top;wake()})
+  canvas.addEventListener("pointerleave",()=>{at.x=at.y=-1e4;wake()})
+  document.addEventListener("pointermove",()=>wake(),{passive:true})
+  document.addEventListener("visibilitychange",()=>wake())
+  for(const m of[dark,still])m.addEventListener("change",()=>{colors=null;wake()})
+  new ResizeObserver(()=>{if(state)paint(clock);wake()}).observe(canvas)
+  return{box,keys,set,tell,wake}
+})()
+
 function confirmed(title,text,yes){
   const d=document.getElementById("ask");d.querySelector("h3").textContent=title;d.querySelector("p").textContent=text
   const[no,go]=d.querySelectorAll("button");go.textContent=yes
@@ -183,29 +336,32 @@ function go(v){view=v;draw();if(v==="map"&&state.mapped)openMap(trail);document.
 function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
-  document.getElementById("nav").replaceChildren(el("h1",{},"Çinni"),
-    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),
+  document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),"Çinni"),
+    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
       el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
 }
 
-const plate=()=>el("img",{src:link("/lagan.svg"),alt:""})
-function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))),plate())}
+function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))))}
 
 const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
-  const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"
-  return el("div",{class:"start on"},plate(),el("h2",{id:"b-n"}),busy.what==="uninstall"?null:el("p",{},doing[busy.what]+(heavy?". Oynani yopmang":slow?". Bu uzoq ketişi mumkin, kompyuterni öçirmang":"")),el("p",{class:"path",id:"b-p"}),el("div",{id:"b-l"}),
-    busy.what==="uninstall"?[el("p",{},"Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz."),el("button",{class:"plain",onclick:()=>post("/stop")},"Öçirmadim, qaytiş")]:null)
+  const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool",out=busy.what==="uninstall"
+  return home(el("h2",{},doing[busy.what]),
+    heavy||slow?el("p",{},heavy?"Oynani yopmang.":"Bu uzoq ketişi mumkin, kompyuterni öçirmang."):null,
+    out?el("p",{},"Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz."):null,
+    el("p",{class:"path",id:"b-p"}),el("div",{id:"b-l"}),
+    out?el("button",{class:"plain",onclick:()=>post("/stop")},"Öçirmadim, qaytiş"):null)
 }
 function tickBusy(){
-  const n=document.getElementById("b-n");if(!n||!busy)return
-  n.textContent=busy.of?Math.min(99,Math.floor(100*busy.bytes/busy.of))+"%":busy.bytes?size(busy.bytes):doing[busy.what];document.getElementById("b-p").textContent=busy.path||""
+  const n=document.getElementById("b-p");if(!n||!busy)return
+  n.textContent=busy.path||"";ring.tell()
   const l=busy.parts||[],top=l[0]?.size||1
   document.getElementById("b-l").replaceChildren(...l.map((x,i)=>el("div",{class:"live"},el("span",{},x.name),el("div",{class:"bar"},el("i",{style:`width:${100*x.size/top}%;background:var(--p${Math.min(3,i)})`})),el("small",{},size(x.size)))))
 }
 
+let told=""
 function said(){
   const o=state.outcome;if(!o)return null
   const t={clean:`${size(o.bytes)} Savatga köçdi`,restore:`${size(o.bytes)} joyiga qaytdi`,erase:`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?`Windows tozaladi, ${size(o.bytes)} böşadi`:"Windows tozaladi, ortiqça qism deyarli yöq ekan",uninstall:`${o.name} öçirildi`,freeze:`${o.count} ta loyiha muzlatildi`,thaw:`${size(o.bytes)} joyiga qaytdi`,retire:"Muzdagi nusxa Savatga köçdi"}[o.what]
@@ -217,15 +373,20 @@ function said(){
   else if(o.left)lines.push(`${o.left} ta band yoki yangilangan fayl joyida qoldi.`)
   for(const f of o.failed.slice(0,5))lines.push(`${f.name}: ${f.reason}.`)
   if(o.failed.length>5)lines.push(`Yana ${o.failed.length-5} tasi bajarilmadi.`)
-  return el("div",{class:"said",role:"status"},el("div",{},el("b",{},o.count?t:"Bajarilmadi"),lines.map(l=>el("p",{},l))),
+  const fresh=told!==JSON.stringify(o);told=JSON.stringify(o)
+  return el("div",{class:"said"+(fresh?" new":""),role:"status"},el("div",{},el("b",{},o.count?t:"Bajarilmadi"),lines.map(l=>el("p",{},l))),
     ["clean","freeze"].includes(o.what)&&o.count&&view!=="basket"?el("button",{class:"go",onclick:()=>go("basket")},"Savatni oçiş"):null,
     el("button",{class:"plain",onclick:()=>post("/done")},"Tuşunarli"))
 }
 
+// The ring stands on the left, words and buttons beside it.
+function home(...inside){
+  return el("div",{class:"home"},el("div",{class:"stage"},ring.box,ring.keys),el("div",{class:"card"},...inside))
+}
 function drawStart(){
-  return el("div",{class:"start"},plate(),el("h2",{},`${state.drive} diskini tozalaymiz`),
+  return home(el("h2",{},`${state.drive} diskini tozalaymiz`),
     el("p",{},"Avval faqat qarab çiqadi, heç narsaga tegmaydi. Nimani tozalaşni keyin özingiz tasdiqlaysiz."),
-    el("button",{class:"go",onclick:()=>post("/scan")},"Birinçi tekşiruv"))
+    said(),el("button",{class:"go",onclick:()=>post("/scan")},"Birinçi tekşiruv"))
 }
 
 function trend(){
@@ -236,32 +397,37 @@ function trend(){
 }
 
 function drawAll(){
-  const safe=chosen("all"),n=parts(sum(safe))
-  const line=id=>{
-    const a=of(id),t=a.filter(ticked)
-    return el("button",{class:"row large",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name),el("span",{},a.length?`${a.length} ta topildi, jami ${size(sum(a))}`:"Toza")),
-      el("div",{class:"n"},a.length?size(sum(t.length?t:a)):""),sign("go"))
-  }
-  const w=sum(state.hints||[])
-  return[head(safe.length?el("h2",{class:"big"},n[0]+" ",el("em",{},n[1])):"Çinnidek toza",(safe.length?"joy tanlandi, şuni böşatiş mumkin.":"Bexatar tozalanadigan narsa qolmadi, qolganini özingiz tanlaysiz.")+(trend()||"")+" ",el("button",{class:"words",onclick:()=>post("/scan")},"Qayta tekşiriş")),
-    el("div",{class:"sheet"},line("junk"),line("dev"),
-      el("div",{class:"group"},"Özingiz tanlaysiz"),line("large"),
-      el("button",{class:"row large",onclick:()=>go("windows")},sign("windows"),el("div",{class:"t"},el("b",{},"Windowsning özi"),el("span",{},"Eski yangilaniş, Windows Savati va boşqa katta narsalar")),el("div",{class:"n"},w?size(w):""),sign("go")),
-      el("div",{class:"group"},"Doim toza tursin"),
-      el("label",{class:"row"},sign("watch"),el("div",{class:"t"},el("b",{},"Haftalik tekşiruv"),el("span",{},"Haftada bir tekşiradi, keraksiz fayl yiğilsa yoki disk tölsa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi")),
-        el("input",{type:"checkbox",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}})),
-      el("label",{class:"row"},sign("slow"),el("div",{class:"t"},el("b",{},"Soat yonidagi belgi"),el("span",{},"Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab")),
-        el("input",{type:"checkbox",checked:state.tray,onchange:async e=>{e.target.disabled=true;await post("/tray",{on:e.target.checked})}}))),
-    foot("all")]
+  const c=chosen("all"),w=sum(state.hints||[]),full=sum(state.basket)
+  const line=(id,n)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},n?size(n):"Toza"),sign("go"))
+  const more=trend()
+  return home(said(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},"böş")),
+    el("p",{},c.length?`${c.length} ta keraksiz narsa topildi, ularni olsa böladi. `:full?"Tozalangan narsalar Savatda, joyi hali böşamagan. ":"Bexatar tozalanadigan narsa qolmadi. ",more?more.trim()+" ":null,el("button",{class:"words",onclick:()=>post("/scan")},"Qayta tekşiriş")),
+    line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),line("large",sum(of("large"))),line("windows",w),
+    c.length?el("button",{class:"go",onclick:()=>clean("all")},`Tozalaş (${size(sum(c))})`):null,
+    full?el("button",{class:c.length?"plain":"go",onclick:()=>erase(state.basket)},`Savatni böşatiş (${size(full)})…`):null,
+    c.length?el("small",{class:"sub"},"Avval Savatga köçadi, u yerdan qaytarsa böladi."):null)
+}
+
+function drawSettings(){
+  const s=sections.settings,line=(icon,name,text,on,to)=>el("label",{class:"row"},sign(icon),el("div",{class:"t"},el("b",{},name),el("span",{},text)),
+    el("input",{type:"checkbox",class:"switch",role:"switch",checked:on,onchange:async e=>{e.target.disabled=true;await post(to,{on:e.target.checked})}}))
+  return[head(s.name,s.about),el("div",{class:"sheet"},
+    line("watch","Haftalik tekşiruv","Haftada bir tekşiradi, keraksiz fayl yiğilsa yoki disk tölsa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi",state.watch,"/watch"),
+    line("slow","Soat yonidagi belgi","Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab",state.tray,"/tray"))]
+}
+
+async function clean(s){
+  const c=chosen(s),mine=s==="copies"?0:c.filter(i=>i.verdict==="review").length
+  if(await confirmed(`${size(sum(c))} Savatga köçirilsinmi?`,`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),"Savatga köçiriş"))post("/clean",{ids:c.map(i=>i.id)})
+}
+async function erase(a){
+  if(await confirmed(`${size(sum(a))} butunlay öçirilsinmi?`,`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`,"Butunlay öçiriş"))post("/erase",{ids:a.map(x=>x.id)})
 }
 
 function foot(s){
   const c=chosen(s)
   return el("footer",{},el("div",{},el("b",{},c.length?size(sum(c))+" tanlandi":"Heç narsa tanlanmagan"),el("span",{},c.length?`${c.length} ta, avval Savatga köçadi`:"Kerak emaslarini belgilang")),
-    el("button",{class:"go",disabled:!c.length,onclick:async()=>{
-      const mine=s==="copies"?0:c.filter(i=>i.verdict==="review").length
-      if(await confirmed(`${size(sum(c))} Savatga köçirilsinmi?`,`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),"Savatga köçiriş"))post("/clean",{ids:c.map(i=>i.id)})
-    }},"Tozalaş"))
+    el("button",{class:"go",disabled:!c.length,onclick:()=>clean(s)},"Tozalaş"))
 }
 
 function drawSection(s){
@@ -276,7 +442,7 @@ function drawSection(s){
       el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
       el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))))
   }
-  if(!items.length)sheet.append(el("div",{class:"empty"},el("b",{},"Çinnidek toza"),"Bu yerda tozalaydigan narsa topilmadi."))
+  if(!items.length)sheet.append(el("div",{class:"empty"},el("b",{},"Toza"),"Bu yerda tozalaydigan narsa topilmadi."))
   return[head(sections[s].name,sections[s].about),sheet,foot(s)]
 }
 
@@ -315,7 +481,6 @@ function drawWindows(){
 
 function drawBasket(){
   const b=state.basket,all=sum(b)
-  const erase=async(a)=>{if(await confirmed(`${size(sum(a))} butunlay öçirilsinmi?`,`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`,"Butunlay öçiriş"))post("/erase",{ids:a.map(x=>x.id)})}
   return[head(sections.basket.name,sections.basket.about),el("div",{class:"sheet"},b.length?b.map(x=>el("div",{class:"row"},
       el("div",{class:"t"},el("b",{},x.name),el("span",{},x.path),x.ice?el("span",{},"Muzlatilgan. Zip nusxasi butunligi tekşirilib, keyin öçiriladi"):null),el("div",{class:"n"},size(x.size),el("small",{},date(x.when))),
       el("button",{class:"plain",onclick:()=>post("/restore",{ids:[x.id]})},"Qaytariş"),el("button",{class:"plain",onclick:()=>erase([x])},"Öçiriş…")))
@@ -421,7 +586,7 @@ const kun=d=>date(d+"T12:00:00")
 function drawHistory(){
   const s=sections.history,h=state.history
   const daily=el("label",{class:"row"},sign("watch"),el("div",{class:"t"},el("b",{},"Har kuni özi yozib borsin"),el("span",{},"Kompyuter yonganda kuniga bir marta diskni jimgina öqiydi. Haftalik tekşiruv ham şu bilan yoqiladi")),
-    el("input",{type:"checkbox",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}}))
+    el("input",{type:"checkbox",class:"switch",role:"switch",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}}))
   if(!h)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Tarix hali boşlanmagan"),"Disk bir marta öqiladi, bir neça daqiqa ketişi mumkin. Oxirgi 30 kun fayllar qaçon paydo bölganidan tiklanadi.",el("br"),el("button",{class:"go",onclick:()=>post("/map")},"Tarixni boşlaş")))]
   const f=h.fill,top=h.month.find(x=>x.size>0&&x.names&&!x.name.startsWith("Windows"))
   const when=!f.known?"Qaçon tölişini aytiş uçun yana bir neça kunlik yozuv kerak.":f.days<0?"Disk hozir tölib borayotgani yöq.":f.days>60?"Şu tezlikda disk ikki oydan keyin ham tölmaydi.":f.days>14?`Kuniga ${size(f.rate)} ketyapti, disk bir neça haftada töladi.`:`Kuniga ${size(f.rate)} ketyapti, disk taxminan ${Math.max(1,f.days)} kunda töladi.`
@@ -479,10 +644,14 @@ function draw(){
   let body
   if(busy)body=[drawBusy()]
   else{
-    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
-    const o=said();if(o)body.splice(body.length>1?1:0,0,o)
+    body=view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
+    if(body.length>1){const o=said();if(o)body.splice(1,0,o)}
   }
-  document.getElementById("main").replaceChildren(...body.filter(Boolean));tickBusy()
+  const main=document.getElementById("main")
+  ring.set();main.replaceChildren(...body.filter(Boolean));ring.tell();tickBusy()
+  // Only a new page comes in moving; the same page drawn again stays still.
+  const page=busy?"busy":view;if(page!==draw.page&&!(ring.box.isConnected&&draw.ring)){main.classList.remove("in");void main.offsetWidth;main.classList.add("in")}else main.classList.remove("in")
+  draw.page=page;draw.ring=ring.box.isConnected
   if(was===view){const s=document.querySelector(".sheet");if(s)s.scrollTop=old}
   draw.view=view
 }
@@ -490,14 +659,14 @@ function draw(){
 async function refresh(){
   const before=state;state=await get("/state");busy=state.busy
   if(state.scanned!==scannedAt){ticks.clear();scannedAt=state.scanned}
-  if(!busy&&state.mapped&&before?.mapped!==state.mapped)level=null
+  if(!busy&&state.mapped&&before?.mapped!==state.mapped){level=null;whole=await get("/map")}
   draw()
   if(!busy&&view==="map"&&state.mapped&&!level)openMap(trail)
   if(!busy&&view==="search"&&asked)seek()
 }
 const ev=new EventSource(link("/events"))
 ev.addEventListener("changed",refresh)
-ev.addEventListener("busy",e=>{busy=JSON.parse(e.data);if(state&&!document.getElementById("b-n"))draw();tickBusy()})
+ev.addEventListener("busy",e=>{busy=JSON.parse(e.data);if(state&&!document.getElementById("b-p"))draw();ring.set();tickBusy()})
 let lost
 ev.onerror=()=>{clearTimeout(lost);lost=setTimeout(()=>{if(ev.readyState!==1){document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},"Çinni yopilgan"),"Uni qaytadan oçing."))}},4000)}
 ev.onopen=()=>clearTimeout(lost)

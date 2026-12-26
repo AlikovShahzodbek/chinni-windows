@@ -393,12 +393,16 @@ func (p *panel) message(h uintptr, m uint32, wp, lp uintptr) uintptr {
 	return ui(user32, "DefWindowProcW", h, uintptr(m), wp, lp)
 }
 
-type look struct{ sheet, ink, soft, line, mark, warn, track, glaze, glazeOn, hover uint32 }
+type look struct {
+	sheet, ink, soft, line, mark, warn, track, glaze, glazeOn, hover uint32
+	// onGlaze is the writing on the first button.
+	onGlaze uint32
+}
 
 func rgb(n uint32) uint32 { return n>>16 | n&0xFF00 | n&0xFF<<16 }
 
-var lightLook = look{0xFEFEFF, 0x1B1D22, 0x575C66, 0xE4E7EC, 0x1B4DA3, 0xA84A14, 0xDDE2EA, 0x1B4DA3, 0x2A63BA, 0xF0F2F6}
-var darkLook = look{0x1E2024, 0xECEEF2, 0xA5ABB6, 0x30333A, 0x85B0FA, 0xF2A86B, 0x363A42, 0x1B4DA3, 0x2A63BA, 0x2A2D33}
+var lightLook = look{0xF7F9FC, 0x1B1B1B, 0x4F5663, 0xE1E5EC, 0x0067C0, 0xB3380A, 0xD5DBE5, 0x0067C0, 0x1A76C6, 0xE9EDF3, 0xFFFFFF}
+var darkLook = look{0x273046, 0xFFFFFF, 0xC5CAD6, 0x37415A, 0x4CC2FF, 0xFFA07A, 0x3C4761, 0x4CC2FF, 0x47B1E8, 0x343E57, 0x00233A}
 
 // draw paints the panel, or only measures it, and tells how high it is.
 func (p *panel) draw(dc uintptr, paint bool) int32 {
@@ -509,7 +513,7 @@ func (p *panel) draw(dc uintptr, paint bool) int32 {
 		left := pad + int32(i)*(half+p.px(10))
 		b := rect{left, y, left + half, y + p.px(36)}
 		p.buttons[i] = b
-		back, ink := c.glaze, uint32(0xFFFFFF)
+		back, ink := c.glaze, c.onGlaze
 		if i == 1 {
 			back, ink = c.hover, c.ink
 		}
@@ -519,7 +523,7 @@ func (p *panel) draw(dc uintptr, paint bool) int32 {
 				back = c.track
 			}
 		}
-		pill(b, back, p.px(18))
+		pill(b, back, p.px(10))
 		write(name, b, 2, ink, single|center|middle)
 	}
 	return y + p.px(36) + p.px(18)
