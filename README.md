@@ -26,6 +26,8 @@ Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalanga
 - **Muzlatgich:** ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi (`Chinni Muzlatgich` papkasi, loyiha turgan diskda) va bir bosişda joyiga qaytaradi. Zip Çinnisiz ham oçiladi.
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
 - **Haftalik tekşiruv** (Sozlamalarda yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
+- **Özi yangilanadi:** Çinni oçilganda yangi versiyani tekşiradi. Bir bosişda yuklab oladi, hajmi va SHA-256 yiğindisini soliştiradi, sinab köradi, keyin yopilib yangisi oçiladi. Fayl mos kelmasa, örnatilmaydi. Yangisi 25 soniyada işga tuşmasa, eskisi joyiga qaytadi.
+- **Savat eslatmasi:** biror narsa Savatda 30 kundan köp tursa eslatadi, “Keyinroq” desangiz bir hafta jim turadi. Özi öçirmaydi, tasdiqlaysiz.
 - **Soat yonidagi belgi** (Sozlamalarda yoqsangiz): bossangiz, kompyuter hozir nega sekin ekanini aytadi: xotira, protsessor, disk yoki batareya tejaş, va qaysi dastur sabab. Heç narsani özi yopmaydi.
 
 ## Heç narsa özi öçmaydi
@@ -34,12 +36,14 @@ Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalanga
 - Muzlatişda zip diskka yozilib, asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi. Uni Savatdan öçirişdan oldin zip yana boşidan oxirigaça tekşiriladi, buzilgan bölsa asli öçmaydi. Havola, şifrlangan yoki bulutdagi fayli bor loyiha muzlatilmaydi. Bu zip oxirgi nusxaga aylanadi, muhim loyihaning yana bir nusxasi boşqa joyda ham bölsin.
 - Oçiq ilovaning keşiga tegilmaydi. Bu tekşiruvda ham, köçirişdan oldin ham qaraladi.
 - Faqat `core/places.go` jadvalidagi joylar, siz tanlagan katta yoki bir xil fayllar va öçirilgan dastur qoldiqlari köçadi. Havolalar (junction, symlink) va OneDrive fayllariga tegilmaydi.
-- Internetga heç narsa yuborilmaydi.
+- Fayllaringiz va kompyuteringiz haqida internetga heç narsa yuborilmaydi. Çinni internetga faqat bitta narsa uçun çiqadi: yangi versiya bor-yöqligini şu repodan (GitHub Releases) söraydi va “Yangilaş”ni bossangiz, uni yuklab oladi. Bunda GitHub, har qanday saytdagi kabi, internet manzilingizni (IP) köradi. Sozlamalarda öçirsa böladi.
 
 ## Işlatiş
 Windows 10 yoki 11. Oyna Windows bilan keladigan Edge orqali çiziladi. Ilova imzolanmagan, şuning uçun birinçi oçilişda SmartScreen ogohlantirişi mumkin: “Подробнее / More info”, keyin “Run anyway”.
 
 ## Kodidan yiğiş
 Go kerak (`go.mod` dagi versiya). `scripts/build.sh` tayyor ilovani `dist/Chinni.exe` ga qöyadi. Testlar: `go test ./...`.
+
+Yangi versiya çiqariş: `versiya.json` da raqamni kötarib, yangiliklarni yozing. `main` ga tuşgaç, Windows sinovlaridan ötgan fayl GitHub Releases ga özi qöyiladi va ilovalar uni taklif qiladi. Raqam özgarmasa, heç narsa çiqmaydi.
 
 Soxta papkada sinaş: `CHINNI_SANDBOX=<papka>`. Öçirişni heç qaçon haqiqiy fayllarda sinamang.

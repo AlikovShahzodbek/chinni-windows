@@ -26,6 +26,7 @@ nav button span{flex:1;white-space:nowrap}
 nav small{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 nav svg{color:var(--soft)}nav [aria-current=page] svg,.row>svg{color:var(--mark)}
+nav .fresh{margin-top:auto;background:var(--glaze);color:var(--onglaze);font-weight:600}nav .fresh:hover:not(:disabled){background:var(--glaze);filter:brightness(1.08)}nav .fresh svg{color:inherit}nav .fresh+.disk{margin-top:0}
 .disk{margin-top:auto;padding:12px}
 .disk b{font-weight:600}.disk p{margin:0;color:var(--soft);font-size:12px}
 .bar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin:7px 0}
@@ -147,6 +148,7 @@ const shapes={
   watch:"M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
   slow:"M4 18a9 9 0 1 1 16 0M12 14l4-5",
   settings:"M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h12M20 12h0",
+  update:"M12 4v11M7.500 10.500L12 15l4.500-4.500M5 20h14",
   see:"M3 7h6l2 2h10v10H3zM3 7V5h6",
   go:"M9 5l7 7-7 7",
 }
@@ -175,10 +177,10 @@ const sections={
   freezer:{name:"Muzlatgich",about:"Ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi, kerak bölsa joyiga qaytaradi. Zip asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi."},
   history:{name:"Disk tarixi",about:"Diskni kunma-kun nima töldirgani. Yozuv faqat şu kompyuterda turadi, heç narsa öçirilmaydi."},
   windows:{name:"Windowsning özi",about:"Bularni Çinni özi öçirmaydi: Windowsning rasmiy vositasi yoki öz dasturi tozalaydi, Savatga tuşmaydi."},
-  settings:{name:"Sozlamalar",about:"Ikkalasini ham istagan payt öçirsa böladi."},
+  settings:{name:"Sozlamalar",about:"Hammasini istagan payt öçirsa böladi."},
   basket:{name:"Savat",about:"Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi."},
 }
-let state=null,view="all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null,asked="",answer=null,asking=0
+let state=null,view=sections[location.hash.slice(1)]?location.hash.slice(1):"all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null,asked="",answer=null,asking=0
 
 async function get(p,q){const r=await fetch(link(p,q));if(!r.ok)throw r.status;return r.json()}
 async function post(p,body={}){
@@ -434,6 +436,7 @@ function drawNav(){
   const row=(id,n)=>el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),"Çinni"),
     row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
+    state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},`${state.release.version} ga yangilaş`)):null,
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
       el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
@@ -441,14 +444,16 @@ function drawNav(){
 
 function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))))}
 
-const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
+const doing={update:"Yangi versiya yuklanmoqda",scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
-  const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool",out=busy.what==="uninstall"
+  const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool",out=busy.what==="uninstall",renew=busy.what==="update"
   return home(el("h2",{},doing[busy.what]),
     heavy||slow?el("p",{},heavy?"Oynani yopmang.":"Bu uzoq ketişi mumkin, kompyuterni öçirmang."):null,
     out?el("p",{},"Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz."):null,
+    renew?el("p",{},"Fayl tekşirilgaç bu oyna yopilib, yangi versiya özi oçiladi."):null,
     el("p",{class:"path",id:"b-p"}),el("div",{id:"b-l"}),
-    out?el("button",{class:"plain",onclick:()=>post("/stop")},"Öçirmadim, qaytiş"):null)
+    out?el("button",{class:"plain",onclick:()=>post("/stop")},"Öçirmadim, qaytiş"):null,
+    renew?el("button",{class:"plain",onclick:()=>post("/stop")},"Bekor qiliş"):null)
 }
 function tickBusy(){
   const n=document.getElementById("b-p");if(!n||!busy)return
@@ -460,8 +465,8 @@ function tickBusy(){
 let told=""
 function said(){
   const o=state.outcome;if(!o)return null
-  const t={clean:`${size(o.bytes)} Savatga köçdi`,restore:`${size(o.bytes)} joyiga qaytdi`,erase:`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?`Windows tozaladi, ${size(o.bytes)} böşadi`:"Windows tozaladi, ortiqça qism deyarli yöq ekan",uninstall:`${o.name} öçirildi`,freeze:`${o.count} ta loyiha muzlatildi`,thaw:`${size(o.bytes)} joyiga qaytdi`,retire:"Muzdagi nusxa Savatga köçdi"}[o.what]
-  const lines=[]
+  const t={clean:`${size(o.bytes)} Savatga köçdi`,restore:`${size(o.bytes)} joyiga qaytdi`,erase:`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?`Windows tozaladi, ${size(o.bytes)} böşadi`:"Windows tozaladi, ortiqça qism deyarli yöq ekan",uninstall:`${o.name} öçirildi`,freeze:`${o.count} ta loyiha muzlatildi`,thaw:`${size(o.bytes)} joyiga qaytdi`,retire:"Muzdagi nusxa Savatga köçdi",updated:`Çinni ${o.name} ga yangilandi`}[o.what]
+  const lines=[...(o.news||[])]
   if(o.what==="clean"&&o.count)lines.push("Joy Savatdan butunlay öçirilgaç böşaydi.")
   if(o.what==="freeze"&&o.count)lines.push(`Asli Savatda turibdi. Uni butunlay öçirsangiz, ${size(o.bytes)} joy böşaydi.`)
   if(o.what==="thaw"&&o.count)lines.push(`${o.name}. Zip nusxasi Savatda turibdi.`)
@@ -475,6 +480,14 @@ function said(){
     el("button",{class:"plain",onclick:()=>post("/done")},"Tuşunarli"))
 }
 
+// What has lain in the basket for a month still fills the disk. It goes only when the person says so.
+function overdue(){
+  if(!state.remind)return null
+  const a=state.basket.filter(b=>state.overdue.includes(b.id));if(!a.length)return null
+  return el("div",{class:"said",role:"status"},el("div",{},el("b",{},`${size(sum(a))} Savatda 30 kundan beri turibdi`),el("p",{},`${a.length} ta narsa. Butunlay öçirilsa, joyi böşaydi.`),view==="basket"?null:el("button",{class:"words",onclick:()=>go("basket")},"Körib çiqiş")),
+    el("button",{class:"go",onclick:()=>erase(a)},"Öçiriş…"),el("button",{class:"plain",title:"Bir haftadan keyin yana eslatadi",onclick:()=>post("/later")},"Keyinroq"))
+}
+
 // The ring stands on the left, words and buttons beside it.
 function home(...inside){
   return el("div",{class:"home"},el("div",{class:"stage"},ring.box,ring.keys),el("div",{class:"card"},...inside))
@@ -482,7 +495,7 @@ function home(...inside){
 function drawStart(){
   return home(el("h2",{},`${state.drive} diskini tozalaymiz`),
     el("p",{},"Avval faqat qarab çiqadi, heç narsaga tegmaydi. Nimani tozalaşni keyin özingiz tasdiqlaysiz."),
-    said(),el("button",{class:"go",onclick:()=>post("/scan")},"Birinçi tekşiruv"))
+    said(),overdue(),el("button",{class:"go",onclick:()=>post("/scan")},"Birinçi tekşiruv"))
 }
 
 function trend(){
@@ -591,7 +604,7 @@ function drawAll(){
   const c=chosen("all"),w=sum(state.hints||[]),full=sum(state.basket)
   const line=(id,n)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},n?size(n):"Toza"),sign("go"))
   const more=trend()
-  return home(said(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},"böş")),
+  return home(said(),overdue(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},"böş")),
     el("p",{},c.length?`${c.length} ta keraksiz narsa topildi, ularni olsa böladi. `:full?"Tozalangan narsalar Savatda, joyi hali böşamagan. ":"Bexatar tozalanadigan narsa qolmadi. ",more?more.trim()+" ":null,el("button",{class:"words",onclick:()=>post("/scan")},"Qayta tekşiriş")),
     drawScore(),line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),line("large",sum(of("large"))),line("windows",w),
     c.length?el("button",{class:"go",onclick:()=>clean("all")},`Tozalaş (${size(sum(c))})`):null,
@@ -602,8 +615,13 @@ function drawAll(){
 function drawSettings(){
   const s=sections.settings,line=(icon,name,text,on,to)=>el("label",{class:"row"},sign(icon),el("div",{class:"t"},el("b",{},name),el("span",{},text)),
     el("input",{type:"checkbox",class:"switch",role:"switch",checked:on,onchange:async e=>{e.target.disabled=true;await post(to,{on:e.target.checked})}}))
+  const r=state.release,now=state.looking==="now"
   return[head(s.name,s.about),el("div",{class:"sheet"},
-    line("watch","Haftalik tekşiruv","Haftada bir tekşiradi, keraksiz fayl yiğilsa yoki disk tölsa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi",state.watch,"/watch"),
+    line("update","Yangi versiyani tekşiriş","Çinni oçilganda GitHubdan yangi versiya bor-yöqligini söraydi. Fayllaringiz va kompyuteringiz haqida heç narsa yubormaydi",state.updates,"/updates"),
+    el("div",{class:"row"},el("div",{class:"t"},el("b",{},r?`Yangi versiya: ${r.version}`:`Çinni ${state.version}`),
+      r?[el("span",{},`Sizda ${state.version}. Yuklanadi: ${size(r.size)}`),...(r.news||[]).map(n=>el("span",{},n))]:el("span",{class:state.looking==="failed"?"warn":null},now?"Tekşirilmoqda":state.looking==="failed"?"GitHubga ulanib bölmadi":state.looking==="done"?"Eng yangi versiya":"Hali tekşirilmagan")),
+      r?el("button",{class:"go",onclick:()=>post("/update")},"Yangilaş"):el("button",{class:"plain",disabled:now,onclick:()=>post("/look")},"Hozir tekşiriş")),
+    line("watch","Haftalik tekşiruv","Haftada bir tekşiradi, keraksiz fayl yiğilsa, disk tölsa yoki Savatda biror narsa bir oydan köp tursa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi",state.watch,"/watch"),
     line("slow","Soat yonidagi belgi","Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab",state.tray,"/tray"),
     state.trayAt==="hidden"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},"Belgi ^ ostida turibdi"),el("span",{},"Soat yonidagi ^ ni bossangiz körinadi. Doim körinib turişi uçun uni soat yoniga surib qöying yoki Windows sozlamasida “Çinni”ni yoqing (Другие значки в области уведомлений)")),el("button",{class:"plain",onclick:()=>post("/open",{what:"taskbar"})},"Windows sozlamasi")):null,
     state.trayAt==="missing"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},"Belgi hozir işlamayapti"),el("span",{class:"warn"},"Yoqilgan, lekin Windowsda körinmadi")),el("button",{class:"plain",onclick:e=>{e.target.disabled=true;post("/tray",{on:true})}},"Qayta yoqiş")):null)]
@@ -617,7 +635,8 @@ async function clean(s){
   }
 }
 async function erase(a){
-  if(await confirmed(`${size(sum(a))} butunlay öçirilsinmi?`,`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`,"Butunlay öçiriş"))post("/erase",{ids:a.map(x=>x.id)})
+  const ice=a.filter(x=>x.ice).length
+  if(await confirmed(`${size(sum(a))} butunlay öçirilsinmi?`,`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`+(ice?` Şundan ${ice} tasi muzlatilgan loyihaning asli: uning zip nusxasi yagona bölib qoladi.`:""),"Butunlay öçiriş"))post("/erase",{ids:a.map(x=>x.id)})
 }
 
 function foot(s){
@@ -850,7 +869,7 @@ function draw(){
   if(busy)body=[drawBusy()]
   else{
     body=worth(state.outcome)?[drawResult(state.outcome)]:view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
-    if(body.length>1){const o=said();if(o)body.splice(1,0,o)}
+    if(body.length>1){const o=said(),b=view==="basket"?overdue():null;body.splice(1,0,...[o,b].filter(Boolean))}
   }
   const main=document.getElementById("main")
   ring.set();main.replaceChildren(...body.filter(Boolean));ring.tell();tickBusy()
@@ -874,8 +893,13 @@ async function refresh(){
 const ev=new EventSource(link("/events"))
 ev.addEventListener("changed",refresh)
 ev.addEventListener("busy",e=>{busy=JSON.parse(e.data);if(state&&!document.getElementById("b-p"))draw();ring.set();tickBusy()})
+let gone=false
+ev.addEventListener("moved",()=>{
+  gone=true;ev.close();window.close()
+  document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},"Çinni yangilandi"),"Yangi versiya boşqa oynada oçildi, bunisini yopsangiz böladi."))
+})
 let lost
-ev.onerror=()=>{clearTimeout(lost);lost=setTimeout(()=>{if(ev.readyState!==1){document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},"Çinni yopilgan"),"Uni qaytadan oçing."))}},4000)}
+ev.onerror=()=>{clearTimeout(lost);lost=setTimeout(()=>{if(!gone&&ev.readyState!==1){document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},"Çinni yopilgan"),"Uni qaytadan oçing."))}},4000)}
 ev.onopen=()=>clearTimeout(lost)
 document.addEventListener("contextmenu",e=>e.preventDefault())
 </script>

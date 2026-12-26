@@ -27,6 +27,7 @@ func hasTray() bool             { return false }
 func setTray(bool) error        { return errNone }
 func trayAt() string            { return "" }
 func keepTray()                 {}
+func renewTray()                {}
 func tray(core.Workspace, bool) {}
 func binSize(string) int64      { return 0 }
 
