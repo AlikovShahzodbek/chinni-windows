@@ -74,7 +74,9 @@ footer div{flex:1}footer b{font-weight:600;display:block}footer span{color:var(-
 .card .said{box-shadow:none;background:var(--hover);padding:12px 14px;flex-wrap:wrap;gap:8px}.card .said>div{flex-basis:100%}.card .said button{width:auto;margin:0!important;flex:1}
 .switch{appearance:none;width:40px!important;height:20px!important;border-radius:10px;border:1px solid var(--soft);position:relative;transition:background .15s}.switch::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--soft);transition:translate .15s}.switch:checked{background:var(--glaze);border-color:var(--glaze)}.switch:checked::after{translate:20px;background:var(--onglaze)}
 main.in>*{animation:in .28s cubic-bezier(.1,.9,.2,1)}@keyframes in{from{opacity:0;translate:0 14px}}
-main.in .sheet .bar i,main.in .chart i{animation:grow .7s cubic-bezier(.1,.9,.2,1)}@keyframes grow{from{width:0}}main.in .days i{animation-name:rise}@keyframes rise{from{height:0}}
+main.in .sheet .bar i,main.in .chart i{animation:grow .7s cubic-bezier(.1,.9,.2,1)}@keyframes grow{from{width:0}}main.in .days i{animation:rise .5s cubic-bezier(.1,.9,.2,1) backwards;animation-delay:calc(var(--i)*22ms)}@keyframes rise{from{height:0}}
+canvas.dust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}canvas.dust[hidden]{display:none}
+.sheet.opened{animation:open .3s cubic-bezier(.1,.9,.2,1)}@keyframes open{from{opacity:.2;transform:scaleY(.86)}}.sheet.opened .bar i{animation:grow .55s cubic-bezier(.1,.9,.2,1)}
 .said.new{animation:in .35s cubic-bezier(.1,.9,.2,1)}
 @media(max-width:980px){.home{grid-template-columns:minmax(0,1fr) 290px}}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}}
@@ -322,6 +324,71 @@ const ring=(()=>{
   return{box,keys,set,tell,wake}
 })()
 
+// The same dots on the other screens: they carry a thing from where it was to where it went, and then are gone.
+// Every screen has one such motion, short, and only as the answer to something that happened.
+const dust=(()=>{
+  const canvas=el("canvas",{class:"dust",hidden:true,"aria-hidden":"true"}),c=canvas.getContext("2d"),still=matchMedia("(prefers-reduced-motion:reduce)")
+  let dots=[],frame=0,last=0,slow=16
+  const at=(box,spread=1)=>({x:box.left+box.width*(.5+(Math.random()-.5)*spread),y:box.top+box.height*(.5+(Math.random()-.5)*spread)})
+  // Only what is on the screen now, inside the list it stands in.
+  function seen(list,most=8){
+    const s=document.querySelector(".sheet")?.getBoundingClientRect()
+    return[...list].filter(e=>{const b=e.getBoundingClientRect();return b.width&&b.top<innerHeight&&b.bottom>0&&(!e.closest(".sheet")||b.top>=s.top-2&&b.bottom<=s.bottom+2)}).slice(0,most)
+  }
+  function step(now){
+    frame=0;if(last)slow=slow*.9+Math.min(200,now-last)*.1;last=now
+    const r=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight
+    if(canvas.width!==Math.round(W*r)||canvas.height!==Math.round(H*r)){canvas.width=Math.round(W*r);canvas.height=Math.round(H*r)}
+    c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,W,H)
+    dots=dots.filter(d=>now<d.start+d.time+d.stay)
+    for(const d of dots){
+      const k=Math.max(0,Math.min(1,(now-d.start)/d.time)),e=k<.5?4*k*k*k:1-4*(1-k)**3,arc=Math.sin(e*Math.PI)*d.bend
+      const x=d.a.x+(d.b.x-d.a.x)*e-(d.b.y-d.a.y)*arc,y=d.a.y+(d.b.y-d.a.y)*e+(d.b.x-d.a.x)*arc
+      c.globalAlpha=Math.min(1,k*6)*(d.stay?Math.min(1,(d.start+d.time+d.stay-now)/200):Math.min(1,(1-k)*5));c.fillStyle=d.color
+      c.beginPath();c.arc(x,y,d.z,0,Math.PI*2);c.fill()
+    }
+    if(dots.length)frame=requestAnimationFrame(step);else{canvas.hidden=true;last=0}
+  }
+  // pairs: [from, to] points. A computer that draws slowly gets fewer of them.
+  function fly(pairs,color,{time=560,spread=180,stay=0,z=2.4}={}){
+    if(still.matches||document.hidden||!pairs.length)return
+    const keep=slow>34?3:1,now=performance.now(),paint=color.startsWith("--")?getComputedStyle(document.documentElement).getPropertyValue(color).trim():color
+    pairs.forEach(([a,b],i)=>{if(i%keep===0)dots.push({a,b,color:paint,z:z*(.7+Math.random()*.5),start:now+Math.random()*spread,time:time*(.85+Math.random()*.3),stay,bend:(Math.random()-.5)*.35})})
+    dots=dots.slice(-320);if(!canvas.isConnected)document.body.append(canvas)
+    canvas.hidden=false;if(!frame)frame=requestAnimationFrame(step)
+  }
+  const box=e=>e.getBoundingClientRect?e.getBoundingClientRect():e
+  const pour=(from,to,n,color,o)=>{if(from&&to)fly(Array.from({length:n},()=>[at(box(from),.8),at(box(to),.8)]),color,o)}
+  // Drifting apart: what is no longer there.
+  const scatter=(b,n,color)=>fly(Array.from({length:n},()=>{const a=at(b),w=Math.random()*Math.PI*2,q=25+Math.random()*50;return[a,{x:a.x+Math.cos(w)*q,y:a.y+Math.sin(w)*q}]}),color,{time:480,spread:60,z:2})
+  // A frozen project: the dots stand close, in a square.
+  const cube=e=>{const b=box(e),q=5;return Array.from({length:36},(_,i)=>({x:b.left+b.width/2+(i%6-2.5)*q,y:b.top+b.height/2+(Math.floor(i/6)-2.5)*q}))}
+  // Where the ring stands on the working screen.
+  const middle=()=>{const m=document.getElementById("main").getBoundingClientRect(),w=m.width-380,q=Math.min(w,m.height)*.5;return{left:m.left+w/2-q/2,top:m.top+m.height/2-q/2,width:q,height:q}}
+  return{fly,pour,scatter,seen,cube,at,middle}
+})()
+const nav=id=>document.querySelector(`#nav [data-id=${id}]`)
+// What a freshly drawn screen does with its dots. "after" is the work that has just ended, if any.
+function arrive(after,fresh){
+  const sheet=document.querySelector(".sheet");if(!sheet)return
+  const numbers=()=>dust.seen(sheet.querySelectorAll(".row .n"))
+  if(view==="copies"&&after==="copies"){
+    // Of each set one stays.
+    for(const g of dust.seen(sheet.querySelectorAll("[data-set] .row:first-of-type"),5)){const[one,...more]=dust.seen(g.parentElement.querySelectorAll(".t b"));for(const m of more)dust.pour(m,one,22,"--mark",{time:750})}
+  }else if(view==="freezer"&&after==="freeze"){
+    const s=dust.seen(sheet.querySelectorAll(".row>svg"),1)[0];if(s)dust.fly(dust.cube(s).map(p=>[dust.at(dust.middle()),p]),"--ice",{time:800,stay:700,z:2})
+  }else if(["scan","apps","agents","cold","uninstall"].includes(after)&&(after!=="uninstall"||state.remains?.length))for(const n of numbers())dust.pour(dust.middle(),n,18,"--mark",{time:700})
+  else if(fresh&&!after&&(view==="windows"||view==="basket"))for(const n of numbers())if(n.textContent)dust.pour(nav(view),n,12,view==="basket"?"--r3":"--mark")
+}
+// Ticking sends the row's dots to the sum below, unticking takes them back. A switch gathers them round its sign.
+document.addEventListener("change",e=>{
+  const i=e.target,row=i.closest?.(".row");if(!row||i.type!=="checkbox")return
+  if(i.classList.contains("switch")){const s=row.querySelector("svg");if(!s)return;const b=s.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2
+    dust.fly(Array.from({length:20},(_,n)=>{const w=n/20*Math.PI*2,p=q=>({x:x+Math.cos(w)*q,y:y+Math.sin(w)*q});return i.checked?[p(46),p(15)]:[p(15),p(46)]}),"--mark",{time:420,spread:40,stay:i.checked?250:0,z:1.8});return}
+  const n=row.querySelector(".n"),f=document.querySelector("footer b");if(!n||!f)return
+  const color=view==="freezer"?"--ice":"--r3";i.checked?dust.pour(n,f,14,color):dust.pour(f,n,14,color)
+})
+
 function confirmed(title,text,yes){
   const d=document.getElementById("ask");d.querySelector("h3").textContent=title;d.querySelector("p").textContent=text
   const[no,go]=d.querySelectorAll("button");go.textContent=yes
@@ -335,7 +402,7 @@ function go(v){view=v;draw();if(v==="map"&&state.mapped)openMap(trail);document.
 
 function drawNav(){
   const low=state.free/state.total<.1
-  const row=(id,n)=>el("button",{"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
+  const row=(id,n)=>el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),"Çinni"),
     row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
@@ -418,7 +485,10 @@ function drawSettings(){
 
 async function clean(s){
   const c=chosen(s),mine=s==="copies"?0:c.filter(i=>i.verdict==="review").length
-  if(await confirmed(`${size(sum(c))} Savatga köçirilsinmi?`,`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),"Savatga köçiriş"))post("/clean",{ids:c.map(i=>i.id)})
+  if(await confirmed(`${size(sum(c))} Savatga köçirilsinmi?`,`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),"Savatga köçiriş")){
+    if(s!=="all")for(const n of dust.seen([...document.querySelectorAll(".row input:checked:not(.switch)")].map(i=>i.closest(".row").querySelector(".n"))))dust.pour(n,nav("basket"),24,"--r3",{time:760})
+    post("/clean",{ids:c.map(i=>i.id)})
+  }
 }
 async function erase(a){
   if(await confirmed(`${size(sum(a))} butunlay öçirilsinmi?`,`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`,"Butunlay öçiriş"))post("/erase",{ids:a.map(x=>x.id)})
@@ -509,7 +579,8 @@ function drawCopies(){
 }
 
 async function seek(){
-  const mine=++asking,q=asked
+  const mine=++asking,q=asked,had=new Map
+  if(view==="search")for(const x of dust.seen(document.querySelectorAll("#found label.row"),12))had.set(x.dataset.id,x.getBoundingClientRect())
   if(!q.trim()){answer=null}
   else{
     const r=await fetch("/find",{method:"POST",headers:{"X-Chinni":key},body:JSON.stringify({what:q})})
@@ -520,7 +591,9 @@ async function seek(){
     // A file out of sight must not go with the others.
     const seen=new Set(answer.items.map(i=>i.id));for(const id of[...ticks.keys()])if(id.startsWith("found:")&&!seen.has(id))ticks.delete(id)
   }
-  if(view==="search")fillSearch()
+  if(view!=="search")return
+  fillSearch()
+  const now=new Set((answer?.items||[]).map(i=>i.id));for(const[id,b]of had)if(answer&&!now.has(id))dust.scatter(b,16,"--mark")
 }
 const tries=["1 GB dan katta eski videolar","yuklanmalardagi eski arxivlar","eng katta 10 ta fayl","bir yildan beri oçilmagan hujjatlar","oxirgi haftadagi skrinşotlar"]
 function fillSearch(){
@@ -528,7 +601,7 @@ function fillSearch(){
   const a=answer
   asks.replaceChildren(...(a?a.heard.map(h=>h.dropped?el("s",{title:"Bunday nom topilmadi"},h.text):el("span",{},h.text)):tries.map(t=>el("button",{class:"words",onclick:()=>{asked=t;document.getElementById("q").value=t;seek()}},t))))
   const to=a&&a.go?el("button",{class:"row",onclick:()=>go(a.go)},sign(a.go),el("div",{class:"t"},el("b",{},`“${sections[a.go].name}” bölimini oçiş`),el("span",{},"Bu savolga şu bölim yaxşiroq javob beradi")),sign("go")):null
-  const rows=a?a.items.map(i=>el("label",{class:"row"},el("input",{type:"checkbox",checked:!i.open&&!!ticks.get(i.id),disabled:i.open,onchange:e=>{ticks.set(i.id,e.target.checked);document.querySelector("footer").replaceWith(foot("search"))}}),
+  const rows=a?a.items.map(i=>el("label",{class:"row","data-id":i.id},el("input",{type:"checkbox",checked:!i.open&&!!ticks.get(i.id),disabled:i.open,onchange:e=>{ticks.set(i.id,e.target.checked);document.querySelector("footer").replaceWith(foot("search"))}}),
     el("div",{class:"t"},el("b",{title:i.path},i.name),el("span",{class:i.open?"warn":null},i.note)),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
     el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see")))):[]
   if(rows.length)rows.unshift(el("div",{class:"group"},el("span",{},`${a.count} ta topildi`+(a.count>a.items.length?`, birinçi ${a.items.length} tasi`:"")),el("span",{},size(a.bytes))))
@@ -555,11 +628,11 @@ function drawAgents(){
 function drawFreezer(){
   const s=sections.freezer,cold=state.cold,ice=state.ice||[],sheet=el("div",{class:"sheet"})
   const see=i=>el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))
-  if(ice.length)sheet.append(el("div",{class:"group"},el("span",{},"Muzda turganlar"),el("span",{},size(ice.reduce((n,i)=>n+i.packed,0)))),...ice.map(i=>el("div",{class:"row"},
+  if(ice.length)sheet.append(el("div",{class:"group"},el("span",{},"Muzda turganlar"),el("span",{},size(ice.reduce((n,i)=>n+i.packed,0)))),...ice.map(i=>el("div",{class:"row"},sign("freezer"),
     el("div",{class:"t"},el("b",{title:i.from},i.name),el("span",{},i.back?"Loyiha öz joyida turibdi, muzdagi nusxasi ortiqça bölişi mumkin":i.from)),
     el("div",{class:"n"},size(i.packed),el("small",{},"asli "+size(i.size))),see(i),
     i.back?el("button",{class:"plain",onclick:()=>post("/retire",{ids:[i.id]})},"Nusxani oliş")
-      :el("button",{class:"plain",onclick:async()=>{if(await confirmed(`${i.name} joyiga qaytarilsinmi?`,`${i.from} papkasi oçiladi, bunga ${size(i.size)} joy ketadi.`,"Qaytariş"))post("/thaw",{ids:[i.id]})}},"Qaytariş"))))
+      :el("button",{class:"plain",onclick:async e=>{const s=e.target.closest(".row").querySelector("svg");if(await confirmed(`${i.name} joyiga qaytarilsinmi?`,`${i.from} papkasi oçiladi, bunga ${size(i.size)} joy ketadi.`,"Qaytariş")){dust.fly(dust.cube(s).map(p=>[p,dust.at(dust.middle())]),"--ice",{time:800,z:2});post("/thaw",{ids:[i.id]})}}},"Qaytariş"))))
   if(!cold)sheet.append(el("div",{class:"empty"},el("b",{},"Eski loyihalar hali qidirilmagan"),"Barça içki disklardagi, 50 MB dan katta loyihalar qaraladi.",el("br"),el("button",{class:"go",onclick:()=>post("/cold")},"Qidiriş")))
   else{
     const can=cold.filter(c=>!c.why),no=cold.filter(c=>c.why)
@@ -595,7 +668,8 @@ function drawHistory(){
   const day=h.days.find(d=>d.date===picked),who=day?day.who:h.month
   const tip=d=>`${kun(d.date)}: ${d.grew?size(d.grew)+" qöşilgan":"sezilarli narsa qöşilmagan"}`
   const bars=el("div",{class:"days",role:"group","aria-label":"Oxirgi 30 kun"},h.days.map((d,i)=>el("button",{class:d.traced?"old":null,"aria-pressed":String(d.date===picked),"aria-label":tip(d),"data-tip":tip(d),
-    onclick:()=>{picked=picked===d.date?null:d.date;draw()}},i===peak&&d.grew?el("small",{},size(d.grew)):null,el("i",{style:`height:${d.grew?Math.max(2,100*d.grew/most):0}%`}))))
+    onclick:e=>{const b=e.currentTarget.querySelector("i").getBoundingClientRect();picked=picked===d.date?null:d.date;draw()
+      if(picked&&d.grew)for(const n of dust.seen(document.querySelectorAll(".row .bar i"),6))dust.pour(b,n,14,"--mark")}},i===peak&&d.grew?el("small",{},size(d.grew)):null,el("i",{style:`--i:${i};height:${d.grew?Math.max(2,100*d.grew/most):0}%`}))))
   const big=Math.max(1,...who.map(x=>Math.abs(x.size)))
   const line=x=>el("div",{class:"row"},el("div",{class:"t part"},el("b",{},x.name),el("div",{class:"bar"},el("i",{style:`width:${Math.max(.5,100*Math.abs(x.size)/big)}%`+(x.size<0?";opacity:.4":"")}))),
     el("div",{class:"n"},(x.size>0?"+":"−")+size(Math.abs(x.size)),x.size<0?el("small",{},"böşagan"):null),
@@ -609,10 +683,15 @@ function drawHistory(){
       el("div",{class:"group"},"Yozib boriş"),daily)]
 }
 
-async function openMap(names){
+async function openMap(names,from){
   const l=await get("/map",names.map(n=>"&n="+encodeURIComponent(n)).join(""))
   if(!l){if(names.length)openMap([]);return}
-  level=l;trail=names;if(view==="map"&&!busy)draw()
+  level=l;trail=names;if(view!=="map"||busy)return
+  draw()
+  // The folder opens: its dots pour out into what is inside.
+  const sheet=document.querySelector(".sheet")
+  if(from)dust.seen(sheet.querySelectorAll(".bar i"),8).forEach((b,i)=>dust.pour(from,b,Math.max(5,Math.round(44*l.parts[i]?.size/l.size)||5),"--p"+Math.min(3,i)))
+  sheet.classList.add("opened")
 }
 function drawMap(){
   const s=sections.map
@@ -626,7 +705,7 @@ function drawMap(){
       el("div",{class:"n"},size(p.size),p.grown?el("small",{class:"up"},"+"+size(p.grown)):null)]
     const clean=p.section?el("button",{class:"plain",onclick:e=>{e.stopPropagation();go(p.section)}},"Tozalaş"):null
     const see=p.name&&!p.extra?el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.stopPropagation();post("/show",{what:"map",names:[...trail,p.name]})}},sign("see")):null
-    const r=el("div",{class:"row"},el("button",{style:"display:flex;flex:1;gap:16px;align-items:center;min-width:0",disabled:!p.dir,onclick:()=>openMap([...trail,p.name])},inner),clean,see)
+    const r=el("div",{class:"row"},el("button",{style:"display:flex;flex:1;gap:16px;align-items:center;min-width:0",disabled:!p.dir,onclick:e=>openMap([...trail,p.name],e.currentTarget.querySelector(".bar i").getBoundingClientRect())},inner),clean,see)
     if(!p.dir)r.querySelector("button").style.opacity=1
     return r
   }
@@ -650,7 +729,9 @@ function draw(){
   const main=document.getElementById("main")
   ring.set();main.replaceChildren(...body.filter(Boolean));ring.tell();tickBusy()
   // Only a new page comes in moving; the same page drawn again stays still.
-  const page=busy?"busy":view;if(page!==draw.page&&!(ring.box.isConnected&&draw.ring)){main.classList.remove("in");void main.offsetWidth;main.classList.add("in")}else main.classList.remove("in")
+  const page=busy?"busy":view,after=busy?null:draw.after;draw.after=busy?.what
+  main.classList.remove("in");if(!busy&&page!==draw.page)arrive(after,true)
+  if(page!==draw.page&&!(ring.box.isConnected&&draw.ring)){main.classList.remove("in");void main.offsetWidth;main.classList.add("in")}else main.classList.remove("in")
   draw.page=page;draw.ring=ring.box.isConnected
   if(was===view){const s=document.querySelector(".sheet");if(s)s.scrollTop=old}
   draw.view=view
@@ -661,7 +742,7 @@ async function refresh(){
   if(state.scanned!==scannedAt){ticks.clear();scannedAt=state.scanned}
   if(!busy&&state.mapped&&before?.mapped!==state.mapped){level=null;whole=await get("/map")}
   draw()
-  if(!busy&&view==="map"&&state.mapped&&!level)openMap(trail)
+  if(!busy&&view==="map"&&state.mapped&&!level)openMap(trail,before?.busy?.what==="map"?dust.middle():null)
   if(!busy&&view==="search"&&asked)seek()
 }
 const ev=new EventSource(link("/events"))
