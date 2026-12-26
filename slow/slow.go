@@ -21,9 +21,9 @@ type Task struct {
 type Reading struct {
 	At time.Time
 	// Busy and All are the time of all processors together.
-	Busy, All            time.Duration
-	MemTotal, MemFree    int64
-	DiskIdle, DiskClock  time.Duration
+	Busy, All             time.Duration
+	MemTotal, MemFree     int64
+	DiskIdle, DiskClock   time.Duration
 	SpaceTotal, SpaceFree int64
 	// Saver: the battery saver of Windows is on.
 	Saver bool

@@ -13,7 +13,11 @@ import (
 // Only for tests away from Windows.
 
 func toEntry(i os.FileInfo) Entry {
-	return Entry{Name: i.Name(), Dir: i.IsDir(), Link: i.Mode()&os.ModeSymlink != 0, Size: i.Size(), Modified: i.ModTime(), Accessed: i.ModTime(), Created: i.ModTime(), Length: i.Size()}
+	var number uint64
+	if s, ok := i.Sys().(*syscall.Stat_t); ok {
+		number = s.Ino
+	}
+	return Entry{Number: number, Name: i.Name(), Dir: i.IsDir(), Link: i.Mode()&os.ModeSymlink != 0, Size: i.Size(), Modified: i.ModTime(), Accessed: i.ModTime(), Created: i.ModTime(), Length: i.Size()}
 }
 
 func List(folder string) ([]Entry, error) {
@@ -26,6 +30,8 @@ func List(folder string) ([]Entry, error) {
 	}
 	return out, err
 }
+
+func Quick(folder string) ([]Entry, error) { return List(folder) }
 
 func Stat(path string) (Entry, error) {
 	i, err := os.Lstat(path)

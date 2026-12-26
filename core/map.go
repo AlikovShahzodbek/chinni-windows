@@ -35,10 +35,20 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 	var found atomic.Int64
 	// Most of the time goes to waiting for the disk, so many folders are asked for at once.
 	readers := make(chan struct{}, atOnce)
-	var walk func(path string, e Entry, depth int, names []string, who string) *Node
-	walk = func(path string, e Entry, depth int, names []string, who string) *Node {
+	// Windows keeps most of its files under two names: where they are used, and in the store of its parts, WinSxS.
+	// So the store is read last, and what has been counted already is not counted again.
+	seen := &numbered{}
+	var store func()
+	var top *Node
+	type level struct {
+		depth int
+		// inUsers: nothing there has a second name in the store.
+		inUsers, inStore bool
+	}
+	var walk func(path string, e Entry, at level, names []string, who string) *Node
+	walk = func(path string, e Entry, at level, names []string, who string) *Node {
 		n := &Node{Name: e.Name, Dir: true}
-		list, err := List(path)
+		list, err := Quick(path)
 		n.Denied = err != nil
 		// Whose it is, is settled a few folders down; from there on names are not needed.
 		settled := names == nil
@@ -76,7 +86,7 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 				came[date] += c.Size
 			}
 		}
-		if progress != nil && depth < 6 {
+		if progress != nil && at.depth < 6 {
 			progress(path, found.Load())
 		}
 		var wg sync.WaitGroup
@@ -85,6 +95,9 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 			switch {
 			case c.Link:
 			case !c.Dir:
+				if !at.inUsers && !seen.first(c.Number) && at.inStore {
+					continue
+				}
 				n.Size += c.Size
 				found.Add(c.Size)
 				note(c)
@@ -99,15 +112,27 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 				if !settled {
 					deeper = append(append(make([]string, 0, len(names)+1), names...), c.Name)
 				}
+				below := level{at.depth + 1, at.inUsers || (at.depth == 0 && strings.EqualFold(c.Name, "Users")), at.inStore}
+				if at.depth == 1 && strings.EqualFold(e.Name, "Windows") && strings.EqualFold(c.Name, "WinSxS") {
+					below.inStore = true
+					store = func() {
+						k := walk(next, c, below, deeper, who)
+						n.take(k, below.depth)
+						n.trim()
+						top.Size += k.Size
+						top.trim()
+					}
+					continue
+				}
 				select {
 				case readers <- struct{}{}:
 					wg.Add(1)
 					go func() {
 						defer func() { <-readers; wg.Done() }()
-						kids[i] = walk(next, c, depth+1, deeper, who)
+						kids[i] = walk(next, c, below, deeper, who)
 					}()
 				default:
-					kids[i] = walk(next, c, depth+1, deeper, who)
+					kids[i] = walk(next, c, below, deeper, who)
 				}
 			}
 		}
@@ -116,32 +141,71 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 		}
 		wg.Wait()
 		for _, k := range kids {
-			if k == nil {
-				continue
-			}
-			if k.Dir {
-				n.Size += k.Size
-			}
-			if k.Size >= mapFrom || (k.Denied && depth < 2) {
-				n.Children = append(n.Children, k)
-			} else {
-				n.Rest += k.Size
+			if k != nil {
+				n.take(k, at.depth+1)
 			}
 		}
-		sort.Slice(n.Children, func(i, j int) bool { return n.Children[i].Size > n.Children[j].Size })
-		if len(n.Children) > mapMost {
-			for _, k := range n.Children[mapMost:] {
-				n.Rest += k.Size
-			}
-			n.Children = append([]*Node{}, n.Children[:mapMost]...)
-		}
+		n.trim()
 		return n
 	}
-	var top []string
+	var names []string
 	if t != nil {
-		top = []string{}
+		names = []string{}
 	}
-	return walk(root, Entry{Name: root, Dir: true}, 0, top, "")
+	top = walk(root, Entry{Name: root, Dir: true}, level{}, names, "")
+	if store != nil {
+		store()
+	}
+	return top
+}
+
+// take adds one thing that lies in the folder. The sizes of files have been added already.
+func (n *Node) take(k *Node, depth int) {
+	if k.Dir {
+		n.Size += k.Size
+	}
+	if k.Size >= mapFrom || (k.Denied && depth < 3) {
+		n.Children = append(n.Children, k)
+	} else {
+		n.Rest += k.Size
+	}
+}
+
+// trim puts the biggest first and lets the small ones go.
+func (n *Node) trim() {
+	sort.Slice(n.Children, func(i, j int) bool { return n.Children[i].Size > n.Children[j].Size })
+	if len(n.Children) > mapMost {
+		for _, k := range n.Children[mapMost:] {
+			n.Rest += k.Size
+		}
+		n.Children = append([]*Node{}, n.Children[:mapMost]...)
+	}
+}
+
+// numbered remembers which files have been counted, by the numbers the disk gives them.
+type numbered struct {
+	parts [64]struct {
+		mu   sync.Mutex
+		seen map[uint64]struct{}
+	}
+}
+
+// first is true for a file that has not come up yet, and for one without a number.
+func (s *numbered) first(number uint64) bool {
+	if number == 0 {
+		return true
+	}
+	p := &s.parts[number%64]
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.seen[number]; ok {
+		return false
+	}
+	if p.seen == nil {
+		p.seen = map[uint64]struct{}{}
+	}
+	p.seen[number] = struct{}{}
+	return true
 }
 
 // At finds a folder by the names that lead to it.

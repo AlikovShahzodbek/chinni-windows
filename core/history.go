@@ -41,6 +41,8 @@ func newTally(w Workspace, now time.Time) *tally {
 type Reading struct {
 	When  time.Time        `json:"when"`
 	Sizes map[string]int64 `json:"sizes"`
+	// Way tells how it was counted. Since the first way the files that Windows keeps under two names are counted once.
+	Way int `json:"way,omitempty"`
 
 	came   map[string]map[string]int64
 	denied map[string]bool
@@ -165,7 +167,7 @@ func (t *tally) add(who string, size int64, came map[string]int64, denied bool) 
 
 // reading puts together what one program keeps in several places.
 func (t *tally) reading(now time.Time) Reading {
-	r := Reading{When: now, Sizes: map[string]int64{}, came: map[string]map[string]int64{}, denied: map[string]bool{}, names: map[string]Owner{}}
+	r := Reading{Way: 1, When: now, Sizes: map[string]int64{}, came: map[string]map[string]int64{}, denied: map[string]bool{}, names: map[string]Owner{}}
 	var all []string
 	for who := range t.size {
 		all = append(all, who)
@@ -277,6 +279,10 @@ func (d *Diary) Note(r Reading) {
 		}
 		for key, size := range r.Sizes {
 			was := d.Last.Sizes[key]
+			if key == "windows" && d.Last.Way != r.Way {
+				// Counted in another way, not grown and not shrunk.
+				continue
+			}
 			grew := size - was
 			switch {
 			case grew < 0 && r.denied[key], grew < worthADay && grew > -worthADay:
