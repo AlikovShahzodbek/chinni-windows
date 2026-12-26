@@ -358,3 +358,21 @@ func runTool(what string) error {
 	}
 	return nil
 }
+
+func onBattery() bool {
+	var s struct {
+		line, flag, percent, saver byte
+		left, full                 uint32
+	}
+	r, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetSystemPowerStatus").Call(uintptr(unsafe.Pointer(&s)))
+	return r != 0 && s.line == 0
+}
+
+// calm puts this program behind all others for the processor and the disk.
+func calm(on bool) {
+	mode := uint32(windows.PROCESS_MODE_BACKGROUND_BEGIN)
+	if !on {
+		mode = windows.PROCESS_MODE_BACKGROUND_END
+	}
+	_ = windows.SetPriorityClass(windows.CurrentProcess(), mode)
+}

@@ -25,6 +25,9 @@ func isWatching() bool     { return false }
 func setWatch(bool) error  { return errNone }
 func binSize(string) int64 { return 0 }
 
+func onBattery() bool { return false }
+func calm(bool)       {}
+
 func runTool(string) error { return errNone }
 
 // The pretend uninstaller empties the pretend list.

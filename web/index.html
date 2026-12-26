@@ -73,6 +73,16 @@ dialog::backdrop{background:rgba(10,16,30,.4)}
 dialog h3{margin:0 0 8px;font:600 18px "Segoe UI Variable Display","Segoe UI",sans-serif}dialog p{margin:0 0 20px;color:var(--soft)}
 dialog div{display:flex;justify-content:flex-end;gap:10px}
 .wide{flex:1}
+.chart{padding:26px 20px 14px}.chart p{margin:10px 0 0;color:var(--soft);font-size:12px}
+.days{display:flex;height:150px;border-bottom:1px solid var(--track)}
+.days button{flex:1;height:100%;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 1px;border-radius:4px 4px 0 0}
+.days i{display:block;width:100%;max-width:22px;background:var(--mark);border-radius:4px 4px 0 0}
+.days .old i{opacity:.45}.days:has([aria-pressed=true]) [aria-pressed=false] i{opacity:.25}.days [aria-pressed=true] i{opacity:1}
+.days small{font-size:12px;color:var(--soft);white-space:nowrap;margin-bottom:3px}
+.days button:hover{background:var(--hover)}
+.days button:hover::after,.days button:focus-visible::after{content:attr(data-tip);position:absolute;top:-22px;left:50%;translate:-50%;background:var(--ink);color:var(--sheet);font-size:12px;padding:3px 9px;border-radius:7px;white-space:nowrap;z-index:2;pointer-events:none}
+.days button:nth-child(-n+5)::after{left:0!important;translate:0!important}.days button:nth-last-child(-n+5)::after{left:auto!important;right:0;translate:0!important}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:5px}
 .find{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin:0 0 14px;width:280px;user-select:text}
 </style>
 </head>
@@ -106,6 +116,7 @@ const shapes={
   map:"M12 3v9h9M12 3a9 9 0 1 0 9 9",
   windows:"M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
   apps:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6",
+  history:"M4 20V11M9 20V5M14 20v-7M19 20V8",
   copies:"M8 8h12v12H8zM16 8V4H4v12h4",
   basket:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   watch:"M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
@@ -132,10 +143,11 @@ const sections={
   apps:{name:"Dasturlar",about:"Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi."},
   copies:{name:"Bir xil fayllar",about:"Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi."},
   map:{name:"Disk xaritasi",about:"Joyni nima egallaganini körsatadi, heç narsani öçirmaydi. Papkani bosib, içiga kiring."},
+  history:{name:"Disk tarixi",about:"Diskni kunma-kun nima töldirgani. Yozuv faqat şu kompyuterda turadi, heç narsa öçirilmaydi."},
   windows:{name:"Windowsning özi",about:"Bularni Çinni özi öçirmaydi: Windowsning rasmiy vositasi yoki öz dasturi tozalaydi, Savatga tuşmaydi."},
   basket:{name:"Savat",about:"Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi."},
 }
-let state=null,view="all",ticks=new Map,busy=null,level=null,filter="",trail=[],scannedAt=null
+let state=null,view="all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null
 
 async function get(p,q){const r=await fetch(link(p,q));if(!r.ok)throw r.status;return r.json()}
 async function post(p,body={}){
@@ -163,7 +175,7 @@ function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},"Çinni"),
-    row("all"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("apps"),row("copies",extra()),row("map"),row("windows"),row("basket",sum(state.basket)),
+    row("all"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("apps"),row("copies",extra()),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
       el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
@@ -316,6 +328,33 @@ function drawCopies(){
   return[head(s.name,s.about,el("br"),sets.length?[mark("Ortiqçalarini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/copies")},"Qayta qidiriş")),sheet,foot("copies")]
 }
 
+const kun=d=>date(d+"T12:00:00")
+function drawHistory(){
+  const s=sections.history,h=state.history
+  const daily=el("label",{class:"row"},sign("watch"),el("div",{class:"t"},el("b",{},"Har kuni özi yozib borsin"),el("span",{},"Kompyuter yonganda kuniga bir marta diskni jimgina öqiydi. Haftalik tekşiruv ham şu bilan yoqiladi")),
+    el("input",{type:"checkbox",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}}))
+  if(!h)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Tarix hali boşlanmagan"),"Disk bir marta öqiladi, bir neça daqiqa ketişi mumkin. Oxirgi 30 kun fayllar qaçon paydo bölganidan tiklanadi.",el("br"),el("button",{class:"go",onclick:()=>post("/map")},"Tarixni boşlaş")))]
+  const f=h.fill,top=h.month.find(x=>x.size>0&&x.names&&!x.name.startsWith("Windows"))
+  const when=!f.known?"Qaçon tölişini aytiş uçun yana bir neça kunlik yozuv kerak.":f.days<0?"Disk hozir tölib borayotgani yöq.":f.days>60?"Şu tezlikda disk ikki oydan keyin ham tölmaydi.":f.days>14?`Kuniga ${size(f.rate)} ketyapti, disk bir neça haftada töladi.`:`Kuniga ${size(f.rate)} ketyapti, disk taxminan ${Math.max(1,f.days)} kunda töladi.`
+  const most=Math.max(1,...h.days.map(d=>d.grew)),peak=h.days.findIndex(d=>d.grew===most)
+  if(!h.days.some(d=>d.date===picked))picked=null
+  const day=h.days.find(d=>d.date===picked),who=day?day.who:h.month
+  const tip=d=>`${kun(d.date)}: ${d.grew?size(d.grew)+" qöşilgan":"sezilarli narsa qöşilmagan"}`
+  const bars=el("div",{class:"days",role:"group","aria-label":"Oxirgi 30 kun"},h.days.map((d,i)=>el("button",{class:d.traced?"old":null,"aria-pressed":String(d.date===picked),"aria-label":tip(d),"data-tip":tip(d),
+    onclick:()=>{picked=picked===d.date?null:d.date;draw()}},i===peak&&d.grew?el("small",{},size(d.grew)):null,el("i",{style:`height:${d.grew?Math.max(2,100*d.grew/most):0}%`}))))
+  const big=Math.max(1,...who.map(x=>Math.abs(x.size)))
+  const line=x=>el("div",{class:"row"},el("div",{class:"t part"},el("b",{},x.name),el("div",{class:"bar"},el("i",{style:`width:${Math.max(.5,100*Math.abs(x.size)/big)}%`+(x.size<0?";opacity:.4":"")}))),
+    el("div",{class:"n"},(x.size>0?"+":"−")+size(Math.abs(x.size)),x.size<0?el("small",{},"böşagan"):null),
+    x.names&&state.mapped?el("button",{class:"plain",onclick:()=>{trail=x.names;level=null;view="map";draw();openMap(x.names)}},"Xaritada"):null)
+  return[head(f.known&&f.days>=0&&f.days<=14?el("h2",{},`Taxminan ${Math.max(1,f.days)} kun qoldi`):top?`Eng köp joyni ${top.name} oldi`:s.name,when+" ",el("button",{class:"words",onclick:()=>post("/map")},"Hozir öqiş")),
+    el("div",{class:"sheet"},
+      el("div",{class:"chart"},bars,el("div",{class:"ends"},el("span",{},kun(h.days[0].date)),el("span",{},"Bugun")),
+        h.days.some(d=>d.traced)?el("p",{},"Oç ustunlar fayllar paydo bölgan kunga qarab tiklangan: öçirib yuborilgan narsa ularda körinmaydi."):null),
+      el("div",{class:"group"},el("span",{},day?kun(day.date):"Oxirgi 30 kun"),day?el("button",{class:"words",onclick:()=>{picked=null;draw()}},"Hammasini körsatiş"):null),
+      who.length?who.map(line):el("div",{class:"empty"},el("b",{},"Sezilarli özgariş yöq"),"20 MB dan kiçik özgarişlar körsatilmaydi."),
+      el("div",{class:"group"},"Yozib boriş"),daily)]
+}
+
 async function openMap(names){
   const l=await get("/map",names.map(n=>"&n="+encodeURIComponent(n)).join(""))
   if(!l){if(names.length)openMap([]);return}
@@ -351,7 +390,7 @@ function draw(){
   let body
   if(busy)body=[drawBusy()]
   else{
-    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
+    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
     const o=said();if(o)body.splice(body.length>1?1:0,0,o)
   }
   document.getElementById("main").replaceChildren(...body.filter(Boolean));tickBusy()

@@ -11,7 +11,7 @@ import (
 // Only for tests away from Windows.
 
 func toEntry(i os.FileInfo) Entry {
-	return Entry{Name: i.Name(), Dir: i.IsDir(), Link: i.Mode()&os.ModeSymlink != 0, Size: i.Size(), Modified: i.ModTime(), Accessed: i.ModTime()}
+	return Entry{Name: i.Name(), Dir: i.IsDir(), Link: i.Mode()&os.ModeSymlink != 0, Size: i.Size(), Modified: i.ModTime(), Accessed: i.ModTime(), Created: i.ModTime()}
 }
 
 func List(folder string) ([]Entry, error) {
