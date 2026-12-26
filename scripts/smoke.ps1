@@ -66,6 +66,7 @@ $s = Ask '/restore' @{ ids = @($npm) }
 Must (Test-Path "$local\npm-cache\_cacache\a") 'npm joyiga qaytdi'
 $s = Ask '/erase' @{ ids = @($s.basket.id) }
 Must ($s.basket.Count -eq 0 -and $s.outcome.count -eq 3 -and $s.outcome.failed.Count -eq 0) 'Savat butunlay öçirildi'
+Must ($s.outcome.freed -eq $s.outcome.bytes -and $s.outcome.bytes -gt 0 -and $s.outcome.before -gt 0 -and $s.outcome.after -gt 0) "natija yozildi: $($s.outcome.bytes / 1MB) MB"
 $s = Ask '/copies'
 Must ($s.copies.Count -eq 1 -and $s.copies[0].files[0].path -eq "$other\Rasmlar\toy.jpg") 'bir xil fayllar topildi'
 $s = Ask '/clean' @{ ids = @($s.copies[0].files.id) }
