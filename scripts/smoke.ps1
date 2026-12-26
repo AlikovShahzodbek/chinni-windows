@@ -99,6 +99,21 @@ $s = Ask '/thaw' @{ ids = @($s.ice[0].id) }
 Must ($s.outcome.count -eq 1 -and $s.ice.Count -eq 0) "loyiha qaytdi: $($s.outcome.failed.reason)"
 $farq = Compare-Object $sums (Sums); $farq | ForEach-Object { Write-Host "     $($_.SideIndicator) $($_.InputObject)" }
 Must (-not $farq) 'har bir fayl, sana va belgi avvalgidek'
+# Agent nusxalari: biri toza, birida saqlanmagan iş bor.
+$repo = "$user\ishlar\dokon"; New-Item -ItemType Directory -Force $repo | Out-Null
+function Git { & git -c user.name=s -c user.email=s@s -c core.autocrlf=false @args 2>&1 | Out-Null; if ($LASTEXITCODE) { throw "XATO: git $args" } }
+Git -C $repo init -b main; [IO.File]::WriteAllText("$repo\a.js", 'salom'); Git -C $repo add -A; Git -C $repo commit -m bir
+Git -C $repo worktree add -b claude/toza "$repo\.claude\worktrees\toza"; Git -C $repo worktree add -b claude/band "$repo\.claude\worktrees\band"
+[IO.File]::WriteAllText("$repo\.claude\worktrees\band\yangi ğ.js", 'saqlanmagan')
+Get-ChildItem "$repo\.claude\worktrees" -Recurse -Force | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-9) }
+$s = Ask '/agents'
+$s.agents | ForEach-Object { Write-Host "     $($_.name) | $($_.note)" }
+$toza = $s.agents | Where-Object name -eq 'dokon: toza'; $band = $s.agents | Where-Object name -eq 'dokon: band'
+Must (-not $toza.open -and $band.open -and $band.note -like '*yangi ğ.js*') 'saqlanmagan işi bor nusxa ajratildi'
+$s = Ask '/clean' @{ ids = @($toza.id, $band.id) }
+Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and (Test-Path "$repo\.claude\worktrees\band\yangi ğ.js")) "faqat toza nusxa köçdi: $($s.outcome.failed.reason)"
+$s = Ask '/erase' @{ ids = @(($s.basket | Where-Object name -eq 'dokon: toza').id) }
+Must ($s.outcome.count -eq 1 -and -not ((& git -C $repo worktree list) -match 'toza') -and ((& git -C $repo branch) -match 'claude/toza')) 'nusxa öçdi, brançi loyihada qoldi'
 # Sinov dasturi: öçirgiçi faqat röyxatdagi öz yozuvini öçiradi.
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinniSinov'
 New-Item $reg -Force | Out-Null

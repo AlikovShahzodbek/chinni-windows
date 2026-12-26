@@ -10,6 +10,7 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani.
 - **Disk tarixi:** oxirgi 30 kunda diskni kunma-kun nima töldirgani va şu tezlikda neça kunda tölişi. Birinçi kuni fayllar paydo bölgan sanadan tiklanadi, keyingi kunlar aniq farq bilan yoziladi. Yozuv faqat şu kompyuterda (`tarix.json`).
 - **Bir xil fayllar:** foydalanuvçi papkasi va boşqa içki disklarda (masalan, D). Oxirgi nusxa heç qaçon ketmaydi.
+- **AI nusxalari:** Claude Code, Cursor, Codex kabi agentlar qoldirgan loyiha nusxalari (git worktree). Saqlanmagan fayli, heç bir brançda yöq commiti, tugallanmagan merge yoki içida boşqa loyihasi borlariga tegilmaydi. Köçirişdan oldin hammasi git orqali qayta tekşiriladi.
 - **Muzlatgich:** ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi (`Chinni Muzlatgich` papkasi, loyiha turgan diskda) va bir bosişda joyiga qaytaradi. Zip Çinnisiz ham oçiladi.
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
 - **Haftalik tekşiruv** (özingiz yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.

@@ -124,7 +124,7 @@ func (w Workspace) inFreezer(path string) (base string, ok bool) {
 
 // projectRoot tells where a project may stand: in the home folder, on another disk, or on the disk of Windows outside the folders of Windows and of programs.
 func (w Workspace) projectRoot(path string) (root string, ok bool) {
-	for _, r := range append(append([]string{w.Home}, w.Others...), w.Drive) {
+	for _, r := range w.roots() {
 		names, in := below(path, r)
 		if !in {
 			continue
@@ -174,7 +174,7 @@ func Projects(w Workspace, progress Progress) []Cold {
 		}
 	}
 	seen := map[string]bool{}
-	for _, r := range append(append([]string{w.Home}, w.Others...), w.Drive) {
+	for _, r := range w.roots() {
 		if !seen[strings.ToLower(r)] {
 			seen[strings.ToLower(r)] = true
 			walk(r, 0)
@@ -771,7 +771,7 @@ func Tidy(w Workspace) {
 }
 
 func (w Workspace) isRoot(path string) bool {
-	for _, r := range append(append([]string{w.Home}, w.Others...), w.Drive) {
+	for _, r := range w.roots() {
 		if Same(r, path) {
 			return true
 		}

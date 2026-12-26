@@ -72,7 +72,9 @@ type State struct {
 	// Cold is null until old projects have been looked for.
 	Cold []core.Cold `json:"cold"`
 	Ice  []core.Ice  `json:"ice"`
-	Days []core.Day  `json:"days"`
+	// Agents is null until the copies of agents have been looked for.
+	Agents []core.Item `json:"agents"`
+	Days   []core.Day  `json:"days"`
 }
 
 type server struct {
@@ -96,6 +98,7 @@ type server struct {
 	before  *core.Snapshot
 	days    []core.Day
 	cold    []core.Cold
+	agents  []core.Item
 
 	windows map[chan struct{}]bool
 	seen    time.Time
@@ -205,6 +208,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.cold = found
 			s.mu.Unlock()
 		})
+	case "/agents":
+		ok = s.run("agents", func() {
+			found := core.ScanAgents(s.w, func(p string, n int64) { s.at(p, n, false) })
+			s.mu.Lock()
+			s.agents = found
+			s.mu.Unlock()
+		})
 	case "/freeze":
 		ok = s.run("freeze", func() { s.freeze(ask.IDs) })
 	case "/thaw", "/retire":
@@ -246,7 +256,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Days: s.days, Cold: s.cold, Ice: ice}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents}
 }
 
 // run starts one thing in the background, unless another is still going.
@@ -322,7 +332,7 @@ func (s *server) clean(ids []string) {
 		want[id] = true
 	}
 	s.mu.Lock()
-	all := append(append([]core.Item{}, s.items...), s.remains...)
+	all := append(append(append([]core.Item{}, s.items...), s.remains...), s.agents...)
 	for _, c := range s.copies {
 		all = append(all, c.Files...)
 	}
@@ -363,6 +373,9 @@ func (s *server) clean(ids []string) {
 		return rest
 	}
 	s.items, s.remains, s.outcome = left(s.items), left(s.remains), &o
+	if s.agents != nil {
+		s.agents = left(s.agents)
+	}
 	if s.copies != nil {
 		sets := []core.CopySet{}
 		for _, c := range s.copies {
@@ -519,7 +532,7 @@ func (s *server) show(id string, names []string) bool {
 			path = filepath.Join(append([]string{s.w.Drive}, names...)...)
 		}
 	} else {
-		for _, it := range append(append([]core.Item{}, s.items...), s.remains...) {
+		for _, it := range append(append(append([]core.Item{}, s.items...), s.remains...), s.agents...) {
 			if it.ID == id {
 				path = it.Path
 			}
@@ -721,7 +734,7 @@ func (s *server) waitUntilClosed() {
 	for {
 		time.Sleep(time.Second)
 		s.mu.Lock()
-		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "cold" && s.busy.What != "uninstall"
+		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "cold" && s.busy.What != "agents" && s.busy.What != "uninstall"
 		// The first window may be slow to come.
 		done := len(s.windows) == 0 && !moving && time.Since(s.seen) > 20*time.Second
 		s.mu.Unlock()
