@@ -26,6 +26,8 @@ type Entry struct {
 	Length int64
 	// Attr is what of the marks of Windows is to be given back: read-only, hidden and archive.
 	Attr uint32
+	// Number is what the disk knows the file by. Two names with one number are one file. Zero when it is not known.
+	Number uint64
 	// Sealed: encrypted by Windows for one person.
 	Sealed bool
 }
