@@ -103,7 +103,7 @@ func TestThawGivesMarksAndDatesBack(t *testing.T) {
 	n, _ := windows.UTF16PtrFromString(f)
 	windows.SetFileAttributes(n, windows.FILE_ATTRIBUTE_READONLY|windows.FILE_ATTRIBUTE_HIDDEN)
 	was, _ := Stat(f)
-	b, err := func() (Bundle, error) { b, _, err := Freeze(p.w, p.coldOne(), still); return b, err }()
+	b, _, err := Freeze(p.w, Cold{ID: "cold:eski", Name: "eski", Path: root, Size: 60 * mb, Packed: mb}, still)
 	if err != nil {
 		t.Fatal(err)
 	}

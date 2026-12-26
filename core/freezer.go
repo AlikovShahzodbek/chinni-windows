@@ -596,22 +596,24 @@ func compare(file, folder string, progress Progress) error {
 		if f.Dir {
 			continue
 		}
-		var side io.Reader
-		stop := func() {}
-		if folder != "" {
-			h, _, err := openRead(filepath.Join(folder, filepath.FromSlash(f.Path)))
-			if err != nil {
-				return ErrUnread
-			}
-			side, stop = h, func() { h.Close() }
-		}
-		err := unpack(entries[book.Ice.Name+"/"+f.Path], f, nil, side, progress)
-		stop()
-		if err != nil {
+		if err := hold(entries[book.Ice.Name+"/"+f.Path], f, folder, progress); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// hold checks one file of the zip, against the one in the folder where a folder is given.
+func hold(e *zip.File, f Fact, folder string, progress Progress) error {
+	if folder == "" {
+		return unpack(e, f, nil, nil, progress)
+	}
+	h, _, err := openRead(filepath.Join(folder, filepath.FromSlash(f.Path)))
+	if err != nil {
+		return ErrUnread
+	}
+	defer h.Close()
+	return unpack(e, f, nil, h, progress)
 }
 
 // unpack reads one file of the zip, writes it to out and holds it against side, where these are given.
@@ -841,15 +843,7 @@ func Thaw(w Workspace, i Ice, progress Progress) (string, error) {
 		if err := os.MkdirAll(long(filepath.Dir(at)), 0o755); err != nil {
 			return fail(ErrSave)
 		}
-		out, err := os.OpenFile(long(at), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if err != nil {
-			return fail(ErrSave)
-		}
-		err = unpack(entries[book.Ice.Name+"/"+f.Path], f, out, nil, progress)
-		if e := out.Close(); err == nil && e != nil {
-			err = ErrRoom
-		}
-		if err != nil {
+		if err := lay(at, entries[book.Ice.Name+"/"+f.Path], f, progress); err != nil {
 			return fail(err)
 		}
 		// A lost date is no reason to keep the project from its owner.
@@ -879,6 +873,22 @@ func Thaw(w Workspace, i Ice, progress Progress) (string, error) {
 		return to, errors.New("Loyiha qaytdi, lekin muzdagi nusxasi joyida qoldi: " + err.Error())
 	}
 	return to, nil
+}
+
+// lay writes one file of the zip to a new place.
+func lay(at string, e *zip.File, f Fact, progress Progress) error {
+	out, err := os.OpenFile(long(at), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return ErrSave
+	}
+	defer out.Close()
+	if err := unpack(e, f, out, nil, progress); err != nil {
+		return err
+	}
+	if out.Close() != nil {
+		return ErrRoom
+	}
+	return nil
 }
 
 // Retire moves a zip to the basket once the project itself is back, whole and the same.
