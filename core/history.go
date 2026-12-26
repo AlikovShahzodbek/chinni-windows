@@ -202,14 +202,14 @@ func (t *tally) reading(now time.Time) Reading {
 }
 
 // Survey reads the whole disk once, for the map and for the diary. quiet takes its time and leaves the disk to others.
-func Survey(w Workspace, quiet bool, progress Progress) (*Node, Reading) {
+func Survey(w Workspace, quiet bool, live *Tide, progress Progress) (*Node, Reading) {
 	now := time.Now()
 	t := newTally(w, now)
 	n := 32
 	if quiet {
 		n = 3
 	}
-	tree := read(w.Drive, n, t, progress)
+	tree := read(w.Drive, n, t, live, progress)
 	return tree, t.reading(now)
 }
 

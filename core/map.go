@@ -28,10 +28,52 @@ const (
 )
 
 // Map adds up a folder or the whole disk. Nothing is changed.
-func Map(root string, progress Progress) *Node { return read(root, 32, nil, progress) }
+func Map(root string, progress Progress) *Node { return read(root, 32, nil, nil, progress) }
+
+// Tide is what has been found so far in the folders right on the disk, for whoever is waiting. Its zero value is ready.
+type Tide struct {
+	mu    sync.Mutex
+	parts []*tidePart
+}
+
+type tidePart struct {
+	name  string
+	bytes atomic.Int64
+}
+
+func (l *Tide) part(name string) *tidePart {
+	if l == nil {
+		return nil
+	}
+	p := &tidePart{name: name}
+	l.mu.Lock()
+	l.parts = append(l.parts, p)
+	l.mu.Unlock()
+	return p
+}
+
+// Part is a folder and how much has been found in it.
+type Part struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+// Top gives the biggest few of them.
+func (l *Tide) Top(n int) []Part {
+	out := []Part{}
+	l.mu.Lock()
+	for _, p := range l.parts {
+		if b := p.bytes.Load(); b > 0 {
+			out = append(out, Part{p.name, b})
+		}
+	}
+	l.mu.Unlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].Size > out[j].Size })
+	return out[:min(n, len(out))]
+}
 
 // read does it for Map, and for t, when given, adds up by owner too.
-func read(root string, atOnce int, t *tally, progress Progress) *Node {
+func read(root string, atOnce int, t *tally, live *Tide, progress Progress) *Node {
 	var found atomic.Int64
 	// Most of the time goes to waiting for the disk, so many folders are asked for at once.
 	readers := make(chan struct{}, atOnce)
@@ -44,6 +86,7 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 		depth int
 		// inUsers: nothing there has a second name in the store.
 		inUsers, inStore bool
+		part             *tidePart
 	}
 	var walk func(path string, e Entry, at level, names []string, who string) *Node
 	walk = func(path string, e Entry, at level, names []string, who string) *Node {
@@ -100,6 +143,9 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 				}
 				n.Size += c.Size
 				found.Add(c.Size)
+				if at.part != nil {
+					at.part.bytes.Add(c.Size)
+				}
 				note(c)
 				if c.Size >= mapFrom {
 					kids[i] = &Node{Name: c.Name, Size: c.Size}
@@ -112,7 +158,10 @@ func read(root string, atOnce int, t *tally, progress Progress) *Node {
 				if !settled {
 					deeper = append(append(make([]string, 0, len(names)+1), names...), c.Name)
 				}
-				below := level{at.depth + 1, at.inUsers || (at.depth == 0 && strings.EqualFold(c.Name, "Users")), at.inStore}
+				below := level{at.depth + 1, at.inUsers || (at.depth == 0 && strings.EqualFold(c.Name, "Users")), at.inStore, at.part}
+				if at.depth == 0 {
+					below.part = live.part(c.Name)
+				}
 				if at.depth == 1 && strings.EqualFold(e.Name, "Windows") && strings.EqualFold(c.Name, "WinSxS") {
 					below.inStore = true
 					store = func() {

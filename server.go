@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,8 @@ type Busy struct {
 	Bytes int64  `json:"bytes"`
 	// Of is how many there will be, where that is known.
 	Of int64 `json:"of,omitempty"`
+	// Parts are the biggest folders so far.
+	Parts []core.Part `json:"parts,omitempty"`
 }
 
 type Failure struct {
@@ -59,6 +62,8 @@ type State struct {
 	Busy    *Busy         `json:"busy"`
 	Outcome *Outcome      `json:"outcome"`
 	Mapped  *time.Time    `json:"mapped"`
+	// Took is how many seconds that needed.
+	Took int `json:"took"`
 	// Copies is null until they have been looked for.
 	Copies []core.CopySet `json:"copies"`
 	// Apps is null until the programs have been listed.
@@ -93,6 +98,7 @@ type server struct {
 	outcome *Outcome
 	tree    *core.Node
 	mapped  *time.Time
+	took    int
 	copies  []core.CopySet
 	apps    []core.App
 	remains []core.Item
@@ -285,7 +291,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed}
 }
 
 // run starts one thing in the background, unless another is still going.
@@ -334,13 +340,27 @@ func (s *server) scan() {
 }
 
 func (s *server) draw() {
-	tree, reading := core.Survey(s.w, false, func(p string, n int64) { s.at(p, n, true) })
+	total, free := core.Space(s.w.Drive)
+	s.aim(total - free)
+	began, live := time.Now(), &core.Tide{}
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(500 * time.Millisecond):
+				s.parts(live.Top(6))
+			}
+		}
+	}()
+	tree, reading := core.Survey(s.w, false, live, func(p string, n int64) { s.at(p, n, true) })
+	close(done)
 	now := time.Now()
 	d := core.OpenDiary(s.w)
 	d.Note(reading)
 	_ = d.Save(s.w)
 	m := core.Remember(s.w)
-	_, free := core.Space(s.w.Drive)
 	m.Note(now, free)
 	before := m.Map
 	// Two looks on one day compare with the same earlier one.
@@ -351,7 +371,7 @@ func (s *server) draw() {
 	_ = m.Save(s.w)
 	s.mu.Lock()
 	s.days, s.history = m.Days, d.History(m.Days, now)
-	s.tree, s.mapped, s.before = tree, &now, before
+	s.tree, s.mapped, s.before, s.took = tree, &now, before, int(now.Sub(began).Seconds())
 	s.mu.Unlock()
 }
 
@@ -459,6 +479,16 @@ func (s *server) each(what string, ids []string, do func(core.Bundle) error) {
 	}
 	s.mu.Lock()
 	s.outcome = &o
+	s.mu.Unlock()
+}
+
+func (s *server) parts(p []core.Part) {
+	s.mu.Lock()
+	if s.busy != nil && s.busy.What == "map" {
+		b := *s.busy
+		b.Parts = p
+		s.busy = &b
+	}
 	s.mu.Unlock()
 }
 
@@ -647,7 +677,7 @@ func (s *server) level(names []string) *Level {
 
 // Plain words for folders everybody has and nobody knows.
 var known = map[string]string{
-	"windows":                            "Windowsning özi. Hajmi haqiqiysidan köproq körinişi mumkin, tegilmasin",
+	"windows":                            "Windowsning özi, tegilmasin",
 	"windows/winsxs":                     "Windows qismlari. Qölda öçirilsa, Windows buziladi",
 	"windows/installer":                  "Örnatilgan dasturlarni yangilaş va öçiriş uçun kerak. Tegilmasin",
 	"windows/system32":                   "Windowsning özi, tegilmasin",
@@ -756,7 +786,7 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 				now = *s.busy
 			}
 			s.mu.Unlock()
-			if now != last && now.What != "" {
+			if !reflect.DeepEqual(now, last) && now.What != "" {
 				last = now
 				if !put("busy", now) {
 					return

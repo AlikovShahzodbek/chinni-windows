@@ -62,6 +62,7 @@ footer div{flex:1}footer b{font-weight:600;display:block}footer span{color:var(-
 .start.on img{animation:turn 14s linear infinite}@keyframes turn{to{rotate:360deg}}
 @media(prefers-reduced-motion:reduce){.start.on img{animation:none}}
 .start h2{margin:26px 0 6px}.start p{color:var(--soft);margin:0 0 22px;overflow:hidden;text-overflow:ellipsis}
+#b-l{width:440px;max-width:90%;margin:6px auto 0}.live{display:flex;align-items:center;gap:12px;text-align:left;font-size:13px;margin-top:9px}.live span{width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live .bar{flex:1;margin:0}.live small{width:64px;text-align:right;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
 .start .path{white-space:nowrap;font-size:12px;height:18px;direction:ltr}
 .said{background:var(--sheet);border-radius:14px;box-shadow:var(--shadow);padding:14px 20px;margin-bottom:14px;display:flex;gap:16px;align-items:center}
 .said>div{flex:1;min-width:0}.said b{font-weight:600}.said p{margin:2px 0 0;color:var(--soft);font-size:13px}
@@ -195,12 +196,14 @@ function head(title,text,...more){return el("header",{},el("div",{},typeof title
 const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
   const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"
-  return el("div",{class:"start on"},plate(),el("h2",{id:"b-n"}),busy.what==="uninstall"?null:el("p",{},doing[busy.what]+(heavy?". Oynani yopmang":slow?". Bu uzoq ketişi mumkin, kompyuterni öçirmang":"")),el("p",{class:"path",id:"b-p"}),
+  return el("div",{class:"start on"},plate(),el("h2",{id:"b-n"}),busy.what==="uninstall"?null:el("p",{},doing[busy.what]+(heavy?". Oynani yopmang":slow?". Bu uzoq ketişi mumkin, kompyuterni öçirmang":"")),el("p",{class:"path",id:"b-p"}),el("div",{id:"b-l"}),
     busy.what==="uninstall"?[el("p",{},"Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz."),el("button",{class:"plain",onclick:()=>post("/stop")},"Öçirmadim, qaytiş")]:null)
 }
 function tickBusy(){
   const n=document.getElementById("b-n");if(!n||!busy)return
   n.textContent=busy.of?Math.min(99,Math.floor(100*busy.bytes/busy.of))+"%":busy.bytes?size(busy.bytes):doing[busy.what];document.getElementById("b-p").textContent=busy.path||""
+  const l=busy.parts||[],top=l[0]?.size||1
+  document.getElementById("b-l").replaceChildren(...l.map((x,i)=>el("div",{class:"live"},el("span",{},x.name),el("div",{class:"bar"},el("i",{style:`width:${100*x.size/top}%;background:var(--p${Math.min(3,i)})`})),el("small",{},size(x.size)))))
 }
 
 function said(){
@@ -465,7 +468,7 @@ function drawMap(){
   const rows=level.parts.map(line)
   if(level.rest)rows.push(line({name:"Boşqa mayda narsalar",size:level.rest,extra:true},3))
   if(level.closed)rows.push(line({name:"Windows körsatmagan joy",note:"Tizimni tiklaş nuqtalari va boşqa yopiq papkalar",size:level.closed,extra:true},3))
-  return[head(s.name,level.before?`${date(level.before)}da ölçangandan beri ösganlari “+” bilan körsatilgan. `:s.about+" ",el("button",{class:"words",onclick:()=>post("/map")},"Qayta ölçaş")),
+  return[head(s.name,level.before?`${date(level.before)}da ölçangandan beri ösganlari “+” bilan körsatilgan. `:s.about+" ",el("button",{class:"words",onclick:()=>post("/map")},"Qayta ölçaş"),state.took>4?` Ölçaş ${state.took<90?state.took+" soniya":Math.round(state.took/60)+" daqiqa"} oldi.`:null),
     el("div",{class:"said"},el("div",{},crumbs),el("b",{},size(level.size))),el("div",{class:"sheet"},rows)]
 }
 

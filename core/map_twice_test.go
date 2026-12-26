@@ -17,7 +17,7 @@ func TestStoreOfWindowsIsCountedOnce(t *testing.T) {
 			t.Skip(err)
 		}
 		// Two names outside the store are still two rows: which of them is the spare one, nobody can tell.
-		tree, r := Survey(p.w, false, nil)
+		tree, r := Survey(p.w, false, nil, nil)
 		win := tree.At([]string{"Windows"})
 		if win == nil || win.Size != 42*mb || tree.Size != 42*mb || r.Sizes["windows"] != 42*mb {
 			t.Fatalf("%+v %+v %v", tree, win, r.Sizes)
