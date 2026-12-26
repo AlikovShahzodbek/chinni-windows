@@ -10,12 +10,14 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani.
 - **Disk tarixi:** oxirgi 30 kunda diskni kunma-kun nima töldirgani va şu tezlikda neça kunda tölişi. Birinçi kuni fayllar paydo bölgan sanadan tiklanadi, keyingi kunlar aniq farq bilan yoziladi. Yozuv faqat şu kompyuterda (`tarix.json`).
 - **Bir xil fayllar:** foydalanuvçi papkasi va boşqa içki disklarda (masalan, D). Oxirgi nusxa heç qaçon ketmaydi.
+- **Muzlatgich:** ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi (`Chinni Muzlatgich` papkasi, loyiha turgan diskda) va bir bosişda joyiga qaytaradi. Zip Çinnisiz ham oçiladi.
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
 - **Haftalik tekşiruv** (özingiz yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
 
 ## Heç narsa özi öçmaydi
 - Tozalangan narsa avval Çinni Savatiga köçadi (`%LOCALAPPDATA%\Chinni\Savat`, boşqa diskda `Chinni Savati`), undan joyiga qaytarsa böladi. Joy Savatdan butunlay öçirilgaç böşaydi, u alohida söraladi.
 - Windowsning öz Savati işlatilmaydi: u siğmagan narsani indamay butunlay öçiradi.
+- Muzlatişda zip diskka yozilib, asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi. Uni Savatdan öçirişdan oldin zip yana boşidan oxirigaça tekşiriladi, buzilgan bölsa asli öçmaydi. Havola, şifrlangan yoki bulutdagi fayli bor loyiha muzlatilmaydi. Bu zip oxirgi nusxaga aylanadi, muhim loyihaning yana bir nusxasi boşqa joyda ham bölsin.
 - Oçiq ilovaning keşiga tegilmaydi. Bu tekşiruvda ham, köçirişdan oldin ham qaraladi.
 - Faqat `core/places.go` jadvalidagi joylar, siz tanlagan katta yoki bir xil fayllar va öçirilgan dastur qoldiqlari köçadi. Havolalar (junction, symlink) va OneDrive fayllariga tegilmaydi.
 - Internetga heç narsa yuborilmaydi.

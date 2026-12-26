@@ -48,6 +48,8 @@ type Item struct {
 	twins []Piece
 	// app is the program that left it.
 	app *App
+	// ice is the zip that holds the same project.
+	ice string
 }
 
 // Progress is told what is being read. It is called from several goroutines.
@@ -164,7 +166,7 @@ var setups = map[string]bool{".exe": true, ".msi": true, ".msix": true, ".msixbu
 // closed are folders of the home folder whose files belong to a program or to the cloud.
 func closed(name string) bool {
 	n := strings.ToLower(name)
-	return strings.HasPrefix(n, ".") || strings.HasPrefix(n, "$") || n == "appdata" || n == "node_modules" || n == "onedrive" || strings.HasPrefix(n, "onedrive -") ||
+	return strings.HasPrefix(n, ".") || strings.HasPrefix(n, "$") || n == "appdata" || n == strings.ToLower(freezerName) || n == "node_modules" || n == "onedrive" || strings.HasPrefix(n, "onedrive -") ||
 		n == "dropbox" || n == "icloud drive" || n == "iclouddrive" || n == "google drive" || n == "yandexdisk" || n == "yandex.disk"
 }
 
