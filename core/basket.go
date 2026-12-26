@@ -34,7 +34,7 @@ func Check(w Workspace, it Item, p Piece) error {
 		return ErrOutside
 	}
 	base := w.Home
-	if it.place == Copy {
+	if it.place == Copy || it.place == Found {
 		root, ok := w.copyRoot(p.Path)
 		if !ok {
 			return ErrOutside
@@ -113,6 +113,12 @@ func noLinks(base, path string) error {
 func confirm(w Workspace, it Item, p Piece) error {
 	if err := Check(w, it, p); err != nil {
 		return err
+	}
+	if it.place == Found {
+		if !Inside(p.Path, w.Home) && !w.known(p.Path) {
+			return ErrGuarded
+		}
+		return unchanged(p)
 	}
 	if it.place == Large {
 		return unchanged(p)
