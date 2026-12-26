@@ -7,9 +7,13 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
   <img src="docs/kun.png" alt="Çinni oynasi: disk nuqtali halqa körinişida, yonida böş joy va tozalaş tugmasi">
 </picture>
 
-Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalangan nuqtalar halqadan uzilib Savat orbitasiga ötadi, Savat böşatilgaç böş joyga aylanadi. Animatsiya biroz tegilmasa töxtaydi, Windowsda animatsiya öçirilgan bölsa umuman yurmaydi. Rangi Windowsning kunduzgi yoki tungi körinişiga ergaşadi. (Rasmdagi raqamlar namuna.)
+Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalangan nuqtalar halqadan uzilib Savat orbitasiga ötadi, Savat böşatilgaç böş joyga aylanadi. Boşqa bölimlarda ham şu nuqtalar bittadan qisqa harakat qiladi: belgilangan fayldan pastdagi yiğindiga uçadi, bir xil nusxalar bittaga yiğiladi, papka içiga soçiladi. Halqa bölagiga olib borsangiz, hajmini aytadi, bossangiz, bölimini oçadi. Animatsiya biroz tegilmasa töxtaydi, Windowsda animatsiya öçirilgan bölsa umuman yurmaydi. Rangi Windowsning kunduzgi yoki tungi körinişiga ergaşadi. (Rasmdagi raqamlar namuna.)
+
+![Savat böşatilgandan keyin: böşagan joy nuqtalardan yozilgan, yonida disk oldin va keyin](docs/natija.png)
 
 ## Nima qiladi
+- **Disk bahosi:** 100 ballik bitta son: böş joy (60), keraksiz narsalar (25) va töliş tezligi (15). Yonida bahoni eng köp kötaradigan qadam turadi. Tezlik hali maʼlum bölmasa, qolgan ikkitasidan hisoblanadi.
+- **Natija ekrani:** butunlay öçirgandan keyin disk oldin va keyin qandayligi, neça GB va taxminan neça kunlik joy oçilgani.
 - **Keraksiz fayllar:** Temp, brauzer va ilovalar keşi, xato hisobotlari, qolib ketgan yangilanişlar.
 - **Dasturçi axlati:** npm, Gradle, NuGet, pip, Android, Unity, kod muharrirlari, AI modellar.
 - **Katta fayllar:** 100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar.

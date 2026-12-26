@@ -90,6 +90,16 @@ func TestCleaningTakesOnlyWhatWasAsked(t *testing.T) {
 	if _, err := os.Stat(npm); err != nil {
 		t.Fatal(err)
 	}
+	// What has been freed is added up over the runs.
+	for _, want := range []int64{2_000_000, 4_000_000} {
+		put(npm)
+		post("/scan", "{}")
+		post("/clean", `{"ids":["npm"]}`)
+		post("/erase", `{"ids":["`+core.Waiting(w)[0].ID+`"]}`)
+		if o := s.outcome; o.Count != 1 || o.Freed != want || o.Before == 0 || o.After == 0 || core.Remember(w).Freed != want {
+			t.Fatalf("%+v", o)
+		}
+	}
 }
 
 func TestUninstallingLeadsToTheLeftovers(t *testing.T) {

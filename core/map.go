@@ -312,6 +312,8 @@ type Memory struct {
 	Notified time.Time `json:"notified"`
 	// Checked is when the weekly look was last taken.
 	Checked time.Time `json:"checked"`
+	// Freed is how much has been erased from the basket so far.
+	Freed int64 `json:"freed,omitempty"`
 }
 
 func (w Workspace) memory() string { return filepath.Join(w.Own(), "xotira.json") }

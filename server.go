@@ -45,6 +45,10 @@ type Outcome struct {
 	Bytes  int64     `json:"bytes"`
 	Left   int       `json:"left"`
 	Failed []Failure `json:"failed"`
+	// Before and After are the free space around an erasing, Freed is all that Çinni has ever freed.
+	Before int64 `json:"before,omitempty"`
+	After  int64 `json:"after,omitempty"`
+	Freed  int64 `json:"freed,omitempty"`
 }
 
 type State struct {
@@ -450,9 +454,21 @@ func (s *server) restore(ids []string) {
 }
 
 func (s *server) erase(ids []string) {
+	_, before := core.Space(s.w.Drive)
 	s.each("erase", ids, func(b core.Bundle) error {
 		return core.Erase(s.w, b.ID, func(n int64) { s.at(b.Path, n, false) })
 	})
+	_, after := core.Space(s.w.Drive)
+	s.mu.Lock()
+	o := *s.outcome
+	s.mu.Unlock()
+	m := core.Remember(s.w)
+	m.Freed += o.Bytes
+	_ = m.Save(s.w)
+	o.Before, o.After, o.Freed = before, after, m.Freed
+	s.mu.Lock()
+	s.outcome = &o
+	s.mu.Unlock()
 }
 
 func (s *server) each(what string, ids []string, do func(core.Bundle) error) {
