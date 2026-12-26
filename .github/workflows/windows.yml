@@ -16,6 +16,9 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - run: go vet ./...
+      # Oyna kodidagi yozuv xatosini Go körmaydi.
+      - run: sed -n '/^<script>$/,/^<\/script>$/p' web/index.html | sed '1d;$d' > "$RUNNER_TEMP/oyna.js" && test -s "$RUNNER_TEMP/oyna.js" && node --check "$RUNNER_TEMP/oyna.js"
+        shell: bash
       - run: go test -v ./...
       - run: scripts/build.sh
         shell: bash

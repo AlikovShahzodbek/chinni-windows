@@ -268,7 +268,7 @@ function drawApps(){
     const f=filter.trim().toLowerCase(),found=apps.filter(a=>(a.name+" "+a.publisher).toLowerCase().includes(f))
     const row=a=>el("div",{class:"row"},el("div",{class:"t"},el("b",{title:a.name},a.name),el("span",{},[a.publisher,a.version].filter(Boolean).join(", "))),
       el("div",{class:"n"},a.size?size(a.size):"",/^\d{8}$/.test(a.since)?el("small",{},date(a.since.replace(/(....)(..)(..)/,"$1-$2-$3"))):null),
-      a.removable?el("button",{class:"plain",onclick:async()=>{if(await confirmed(`${a.name} öçirilsinmi?`,(a.shared?"Boşqa dasturlar busiz işlamay qolişi mumkin. ":"")+"Dasturning öz öçirgiçi oçiladi, u yerda tasdiqlaysiz. Dasturni Savatdan qaytarib bölmaydi, kerak bölsa qayta örnatiladi.","Öçirgiçni oçiş"){filter="";post("/uninstall",{what:a.id})}}},"Öçiriş…")
+      a.removable?el("button",{class:"plain",onclick:async()=>{if(await confirmed(`${a.name} öçirilsinmi?`,(a.shared?"Boşqa dasturlar busiz işlamay qolişi mumkin. ":"")+"Dasturning öz öçirgiçi oçiladi, u yerda tasdiqlaysiz. Dasturni Savatdan qaytarib bölmaydi, kerak bölsa qayta örnatiladi.","Öçirgiçni oçiş")){filter="";post("/uninstall",{what:a.id})}}},"Öçiriş…")
         :el("button",{class:"plain",onclick:()=>post("/open",{what:"apps"})},"Sozlamalarda oçiş"))
     const own=found.filter(a=>!a.shared),shared=found.filter(a=>a.shared)
     sheet.replaceChildren(...own.map(row),...(shared.length?[el("div",{class:"group"},"Boşqa dasturlarga kerak bölişi mumkin")]:[]),...shared.map(row),
