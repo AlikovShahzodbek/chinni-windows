@@ -1,0 +1,592 @@
+package main
+
+import (
+	"crypto/subtle"
+	_ "embed"
+	"encoding/json"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"chinni/core"
+)
+
+//go:embed web/index.html
+var page []byte
+
+//go:embed web/lagan.svg
+var plate []byte
+
+//go:embed web/belgi.png
+var icon []byte
+
+// Busy is the one long thing going on.
+type Busy struct {
+	What  string `json:"what"`
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+}
+
+type Failure struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// Outcome is what the last cleaning, putting back or erasing came to.
+type Outcome struct {
+	What   string    `json:"what"`
+	Count  int       `json:"count"`
+	Bytes  int64     `json:"bytes"`
+	Left   int       `json:"left"`
+	Failed []Failure `json:"failed"`
+}
+
+type State struct {
+	Version string        `json:"version"`
+	Drive   string        `json:"drive"`
+	Total   int64         `json:"total"`
+	Free    int64         `json:"free"`
+	Scanned *time.Time    `json:"scanned"`
+	Items   []core.Item   `json:"items"`
+	Hints   []core.Hint   `json:"hints"`
+	Basket  []core.Bundle `json:"basket"`
+	Busy    *Busy         `json:"busy"`
+	Outcome *Outcome      `json:"outcome"`
+	Mapped  *time.Time    `json:"mapped"`
+	// Copies is null until they have been looked for.
+	Copies []core.CopySet `json:"copies"`
+	Watch  bool           `json:"watch"`
+	Days   []core.Day     `json:"days"`
+}
+
+type server struct {
+	w         core.Workspace
+	key, host string
+
+	mu      sync.Mutex
+	items   []core.Item
+	hints   []core.Hint
+	scanned *time.Time
+	busy    *Busy
+	outcome *Outcome
+	tree    *core.Node
+	mapped  *time.Time
+	copies  []core.CopySet
+	before  *core.Snapshot
+	days    []core.Day
+
+	windows map[chan struct{}]bool
+	seen    time.Time
+}
+
+func newServer(w core.Workspace, key, host string) *server {
+	s := &server{w: w, key: key, host: host, windows: map[chan struct{}]bool{}, seen: time.Now().Add(70 * time.Second)}
+	m := core.Remember(w)
+	_, free := core.Space(w.Drive)
+	m.Note(time.Now(), free)
+	_ = m.Save(w)
+	s.days, s.before = m.Days, m.Map
+	return s
+}
+
+func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	key := r.Header.Get("X-Chinni")
+	if key == "" && r.Method == http.MethodGet {
+		key = r.URL.Query().Get("k")
+	}
+	// Any page in any browser can knock on this port: without the key, or under another name, nothing answers.
+	if r.Host != s.host || subtle.ConstantTimeCompare([]byte(key), []byte(s.key)) != 1 {
+		http.Error(w, "", http.StatusForbidden)
+		return
+	}
+	if o := r.Header.Get("Origin"); o != "" && o != "http://"+s.host {
+		http.Error(w, "", http.StatusForbidden)
+		return
+	}
+	h.Set("X-Chinni", version)
+	send := func(kind string, data []byte) { h.Set("Content-Type", kind); _, _ = w.Write(data) }
+	reply := func(v any) { h.Set("Content-Type", "application/json"); _ = json.NewEncoder(w).Encode(v) }
+	if r.Method == http.MethodGet {
+		switch r.URL.Path {
+		case "/":
+			send("text/html; charset=utf-8", page)
+		case "/lagan.svg":
+			send("image/svg+xml", plate)
+		case "/belgi.png":
+			send("image/png", icon)
+		case "/state":
+			reply(s.state())
+		case "/events":
+			s.events(w, r)
+		case "/map":
+			reply(s.level(r.URL.Query()["n"]))
+		default:
+			http.NotFound(w, r)
+		}
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "", http.StatusMethodNotAllowed)
+		return
+	}
+	var ask struct {
+		IDs   []string `json:"ids"`
+		Names []string `json:"names"`
+		What  string   `json:"what"`
+		On    bool     `json:"on"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&ask) != nil {
+		http.Error(w, "", http.StatusBadRequest)
+		return
+	}
+	ok := true
+	switch r.URL.Path {
+	case "/scan":
+		ok = s.run("scan", s.scan)
+	case "/map":
+		ok = s.run("map", s.draw)
+	case "/clean":
+		ok = s.run("clean", func() { s.clean(ask.IDs) })
+	case "/copies":
+		ok = s.run("copies", func() {
+			found := core.ScanCopies(s.w, func(p string, n int64) { s.at(p, n, false) })
+			s.mu.Lock()
+			s.copies = found
+			s.mu.Unlock()
+		})
+	case "/tool":
+		ok = ask.What == "parts" && s.run("tool", func() { s.tool(ask.What) })
+	case "/restore":
+		ok = s.run("restore", func() { s.restore(ask.IDs) })
+	case "/erase":
+		ok = s.run("erase", func() { s.erase(ask.IDs) })
+	case "/watch":
+		ok = setWatch(ask.On) == nil
+		s.changed()
+	case "/open":
+		ok = openTool(ask.What) == nil
+	case "/show":
+		ok = s.show(ask.What, ask.Names)
+	case "/done":
+		s.mu.Lock()
+		s.outcome = nil
+		s.mu.Unlock()
+		s.changed()
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	reply(map[string]bool{"ok": ok})
+}
+
+func (s *server) state() State {
+	basket := core.Waiting(s.w)
+	total, free := core.Space(s.w.Drive)
+	on := isWatching()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	items := s.items
+	if items == nil {
+		items = []core.Item{}
+	}
+	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Watch: on, Days: s.days}
+}
+
+// run starts one thing in the background, unless another is still going.
+func (s *server) run(what string, job func()) bool {
+	s.mu.Lock()
+	if s.busy != nil {
+		s.mu.Unlock()
+		return false
+	}
+	s.busy, s.outcome = &Busy{What: what}, nil
+	s.mu.Unlock()
+	s.changed()
+	go func() {
+		job()
+		s.mu.Lock()
+		s.busy = nil
+		s.mu.Unlock()
+		s.changed()
+	}()
+	return true
+}
+
+func (s *server) at(path string, bytes int64, isTotal bool) {
+	s.mu.Lock()
+	if s.busy != nil {
+		// A new one each time: the old may be on its way to the window.
+		b := *s.busy
+		b.Path = path
+		if isTotal {
+			b.Bytes = bytes
+		} else {
+			b.Bytes += bytes
+		}
+		s.busy = &b
+	}
+	s.mu.Unlock()
+}
+
+func (s *server) scan() {
+	items := core.Scan(s.w, func(p string, n int64) { s.at(p, n, false) })
+	hints := core.Hints(s.w, binSize(s.w.Drive))
+	now := time.Now()
+	s.mu.Lock()
+	s.items, s.hints, s.scanned = items, hints, &now
+	s.mu.Unlock()
+}
+
+func (s *server) draw() {
+	tree := core.Map(s.w.Drive, func(p string, n int64) { s.at(p, n, true) })
+	now := time.Now()
+	m := core.Remember(s.w)
+	before := m.Map
+	// Two looks on one day compare with the same earlier one.
+	if before == nil || now.Sub(before.When) > 20*time.Hour {
+		snap := tree.Snapshot()
+		m.Map = &snap
+		_ = m.Save(s.w)
+	}
+	s.mu.Lock()
+	s.tree, s.mapped, s.before = tree, &now, before
+	s.mu.Unlock()
+}
+
+func (s *server) clean(ids []string) {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	s.mu.Lock()
+	all := append([]core.Item{}, s.items...)
+	for _, c := range s.copies {
+		all = append(all, c.Files...)
+	}
+	s.mu.Unlock()
+	o := Outcome{What: "clean", Failed: []Failure{}}
+	gone, paths := map[string]bool{}, map[string]bool{}
+	for _, it := range all {
+		if !want[it.ID] {
+			continue
+		}
+		s.at(it.Path, 0, false)
+		b, err := core.MoveAway(s.w, it)
+		if err != nil {
+			o.Failed = append(o.Failed, Failure{it.Name, err.Error()})
+			if err == core.ErrMissing {
+				gone[it.ID] = true
+			}
+			continue
+		}
+		gone[it.ID] = true
+		if len(it.Pieces) == 1 && b.Left == 0 {
+			paths[strings.ToLower(it.Path)] = true
+		}
+		o.Count++
+		o.Bytes += b.Size
+		o.Left += b.Left
+		s.at(it.Path, b.Size, false)
+	}
+	s.mu.Lock()
+	// One file may stand in both lists.
+	left := func(items []core.Item) []core.Item {
+		rest := []core.Item{}
+		for _, it := range items {
+			if !gone[it.ID] && !paths[strings.ToLower(it.Path)] {
+				rest = append(rest, it)
+			}
+		}
+		return rest
+	}
+	s.items, s.outcome = left(s.items), &o
+	if s.copies != nil {
+		sets := []core.CopySet{}
+		for _, c := range s.copies {
+			if c.Files = left(c.Files); len(c.Files) > 1 {
+				sets = append(sets, c)
+			}
+		}
+		s.copies = sets
+	}
+	s.mu.Unlock()
+}
+
+func (s *server) restore(ids []string) {
+	s.each("restore", ids, func(b core.Bundle) error {
+		err := core.PutBack(s.w, b.ID)
+		if err == nil {
+			s.at(b.Path, b.Size, false)
+		}
+		return err
+	})
+}
+
+func (s *server) erase(ids []string) {
+	s.each("erase", ids, func(b core.Bundle) error {
+		return core.Erase(s.w, b.ID, func(n int64) { s.at(b.Path, n, false) })
+	})
+}
+
+func (s *server) each(what string, ids []string, do func(core.Bundle) error) {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	o := Outcome{What: what, Failed: []Failure{}}
+	for _, b := range core.Waiting(s.w) {
+		if !want[b.ID] {
+			continue
+		}
+		if err := do(b); err != nil {
+			o.Failed = append(o.Failed, Failure{b.Name, err.Error()})
+			continue
+		}
+		o.Count++
+		o.Bytes += b.Size
+	}
+	s.mu.Lock()
+	s.outcome = &o
+	s.mu.Unlock()
+}
+
+// show opens Explorer on something the app itself has listed, never on a path that came from the window.
+func (s *server) show(id string, names []string) bool {
+	path := ""
+	s.mu.Lock()
+	if id == "map" {
+		if s.tree != nil && s.tree.At(names) != nil {
+			path = filepath.Join(append([]string{s.w.Drive}, names...)...)
+		}
+	} else {
+		for _, it := range s.items {
+			if it.ID == id {
+				path = it.Path
+			}
+		}
+	}
+	for _, c := range s.copies {
+		for _, it := range c.Files {
+			if it.ID == id {
+				path = it.Path
+			}
+		}
+	}
+	s.mu.Unlock()
+	return path != "" && reveal(path) == nil
+}
+
+type Part struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+	Dir  bool   `json:"dir"`
+	Note string `json:"note"`
+	// Section can clean at least a part of it.
+	Section string `json:"section"`
+	// Grown since the last look, when that is known.
+	Grown  *int64 `json:"grown"`
+	Denied bool   `json:"denied"`
+}
+
+type Level struct {
+	Names  []string   `json:"names"`
+	Size   int64      `json:"size"`
+	Parts  []Part     `json:"parts"`
+	Rest   int64      `json:"rest"`
+	Closed int64      `json:"closed"`
+	Before *time.Time `json:"before"`
+}
+
+func (s *server) level(names []string) *Level {
+	total, free := core.Space(s.w.Drive)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tree == nil {
+		return nil
+	}
+	n := s.tree.At(names)
+	if n == nil {
+		return nil
+	}
+	l := &Level{Names: append([]string{}, names...), Size: n.Size, Parts: []Part{}, Rest: n.Rest}
+	if len(names) == 0 {
+		l.Closed = max(0, total-free-n.Size)
+	}
+	if s.before != nil {
+		l.Before = &s.before.When
+	}
+	key := ""
+	for _, x := range names {
+		key += "/" + strings.ToLower(x)
+	}
+	for _, c := range n.Children {
+		p := Part{Name: c.Name, Size: c.Size, Dir: c.Dir, Denied: c.Denied}
+		p.Note, p.Section = s.explain(append(append([]string{}, names...), c.Name))
+		if s.before != nil {
+			if was, ok := s.before.Sizes[key+"/"+strings.ToLower(c.Name)]; ok && c.Size-was >= 50_000_000 {
+				g := c.Size - was
+				p.Grown = &g
+			}
+		}
+		l.Parts = append(l.Parts, p)
+	}
+	return l
+}
+
+// Plain words for folders everybody has and nobody knows.
+var known = map[string]string{
+	"windows":                            "Windowsning özi. Hajmi haqiqiysidan köproq körinişi mumkin, tegilmasin",
+	"windows/winsxs":                     "Windows qismlari. Qölda öçirilsa, Windows buziladi",
+	"windows/installer":                  "Örnatilgan dasturlarni yangilaş va öçiriş uçun kerak. Tegilmasin",
+	"windows/system32":                   "Windowsning özi, tegilmasin",
+	"windows/softwaredistribution":       "Windows yangilanişlari. Sozlamalardan tozalanadi",
+	"windows.old":                        "Yangilanişdan oldingi Windows. Sozlamalardan öçiriladi",
+	"program files":                      "Örnatilgan dasturlar. Sozlamalar orqali öçiring",
+	"program files (x86)":                "Örnatilgan dasturlar. Sozlamalar orqali öçiring",
+	"programdata":                        "Dasturlarning umumiy maʼlumotlari",
+	"programdata/package cache":          "Örnatuvçilar, dasturni tuzatiş va öçirişga kerak",
+	"users":                              "Foydalanuvçilar papkalari",
+	"pagefile.sys":                       "Xotira yetmaganda Windows işlatadi",
+	"swapfile.sys":                       "Xotira yetmaganda Windows işlatadi",
+	"hiberfil.sys":                       "Gibernatsiya va tez yoqiliş uçun",
+	"$recycle.bin":                       "Windows Savati",
+	"system volume information":          "Tizimni tiklaş nuqtalari",
+	"~/appdata":                          "Dasturlaringizning maʼlumotlari va keşi",
+	"~/appdata/local":                    "Dasturlarning şu kompyuterdagi maʼlumotlari va keşi",
+	"~/appdata/local/temp":               "Vaqtinça fayllar",
+	"~/appdata/local/packages":           "Microsoft Store ilovalari maʼlumotlari",
+	"~/appdata/local/chinni":             "Çinniga tegişli, tozalangan narsalar şu yerdagi Savatda turadi",
+	"~/appdata/roaming":                  "Dasturlarning sozlama va maʼlumotlari",
+	"~/appdata/roaming/telegram desktop": "Telegram suhbatlari va rasm-video keşi",
+	"~/appdata/local/android":            "Android SDK",
+	"~/.gradle":                          "Android va Java loyihalarining keşi",
+	"~/.android":                         "Android emulyatorlari",
+	"~/downloads":                        "Yuklab olingan fayllaringiz",
+}
+
+func (s *server) explain(names []string) (note, section string) {
+	path := filepath.Join(append([]string{s.w.Drive}, names...)...)
+	note = known[strings.ToLower(strings.Join(names, "/"))]
+	home := strings.TrimSuffix(s.w.Home, string(filepath.Separator)) + string(filepath.Separator)
+	if len(path) > len(home) && strings.EqualFold(path[:len(home)], home) {
+		note = known["~/"+strings.ToLower(filepath.ToSlash(path[len(home):]))]
+	}
+	if core.Same(path, s.w.Own()) {
+		return note, "basket"
+	}
+	most := int64(0)
+	for _, it := range s.items {
+		for _, p := range it.Pieces {
+			if (core.Same(p.Path, path) || core.Inside(p.Path, path) || core.Inside(path, p.Path)) && p.Size > most {
+				most, section = p.Size, it.Section
+			}
+		}
+	}
+	return note, section
+}
+
+// changed wakes every open window.
+func (s *server) changed() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for c := range s.windows {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (s *server) events(w http.ResponseWriter, r *http.Request) {
+	f, ok := w.(http.Flusher)
+	if !ok {
+		return
+	}
+	c := make(chan struct{}, 1)
+	c <- struct{}{}
+	s.mu.Lock()
+	s.windows[c] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.windows, c)
+		s.seen = time.Now()
+		s.mu.Unlock()
+	}()
+	w.Header().Set("Content-Type", "text/event-stream")
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	var last Busy
+	lastSent := time.Now()
+	put := func(kind string, v any) bool {
+		data, _ := json.Marshal(v)
+		_, err := w.Write([]byte("event: " + kind + "\ndata: " + string(data) + "\n\n"))
+		f.Flush()
+		lastSent = time.Now()
+		return err == nil
+	}
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-c:
+			if !put("changed", 0) {
+				return
+			}
+		case <-tick.C:
+			s.mu.Lock()
+			var now Busy
+			if s.busy != nil {
+				now = *s.busy
+			}
+			s.mu.Unlock()
+			if now != last && now.What != "" {
+				last = now
+				if !put("busy", now) {
+					return
+				}
+			} else if time.Since(lastSent) > 10*time.Second && !put("alive", 0) {
+				return
+			}
+		}
+	}
+}
+
+// waitUntilClosed returns when no window has been open for a while and nothing is being moved.
+func (s *server) waitUntilClosed() {
+	for {
+		time.Sleep(time.Second)
+		s.mu.Lock()
+		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies"
+		// The first window may be slow to come.
+		done := len(s.windows) == 0 && !moving && time.Since(s.seen) > 20*time.Second
+		s.mu.Unlock()
+		if done {
+			return
+		}
+	}
+}
+
+// tool lets Windows clean its own things and tells how much came free.
+func (s *server) tool(what string) {
+	_, before := core.Space(s.w.Drive)
+	o := Outcome{What: "tool", Failed: []Failure{}}
+	if err := runTool(what); err != nil {
+		o.Failed = append(o.Failed, Failure{"Windows", err.Error()})
+	} else {
+		_, after := core.Space(s.w.Drive)
+		o.Count, o.Bytes = 1, max(0, after-before)
+	}
+	s.mu.Lock()
+	s.outcome = &o
+	s.mu.Unlock()
+}

@@ -1,0 +1,306 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"chinni/core"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
+
+var (
+	user32  = windows.NewLazySystemDLL("user32.dll")
+	shell32 = windows.NewLazySystemDLL("shell32.dll")
+)
+
+func text(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
+
+func tell(message string) {
+	_, _ = windows.MessageBox(0, text(message), text("Çinni"), windows.MB_OK|windows.MB_ICONINFORMATION)
+}
+
+func start(program string, args ...string) { _ = exec.Command(program, args...).Start() }
+
+// browser finds one that can show a page as a window of its own. Edge comes with Windows.
+func browser() string {
+	for _, name := range []string{"msedge.exe", "chrome.exe"} {
+		for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
+			k, err := registry.OpenKey(root, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+name, registry.QUERY_VALUE)
+			if err != nil {
+				continue
+			}
+			v, _, err := k.GetStringValue("")
+			k.Close()
+			v = strings.Trim(v, `"`)
+			if _, e := os.Stat(v); err == nil && filepath.IsAbs(v) && e == nil {
+				return v
+			}
+		}
+	}
+	return ""
+}
+
+func openWindow(w core.Workspace, url string) error {
+	if b := browser(); b != "" {
+		return exec.Command(b, "--app="+url, "--user-data-dir="+filepath.Join(w.Own(), "Oyna"), "--window-size=1180,800",
+			"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-mode", "--disk-cache-size=1048576").Start()
+	}
+	return shellOpen(url, "")
+}
+
+func shellOpen(what, args string) error {
+	var a *uint16
+	if args != "" {
+		a = text(args)
+	}
+	return windows.ShellExecute(0, text("open"), text(what), a, nil, windows.SW_SHOWNORMAL)
+}
+
+func openTool(what string) error {
+	switch what {
+	case "bin":
+		return shellOpen("explorer.exe", "shell:RecycleBinFolder")
+	case "cleanup":
+		if dir, err := windows.GetSystemDirectory(); err == nil {
+			// As administrator it lists the system's own files too. The person ticks and confirms there.
+			err = windows.ShellExecute(0, text("runas"), text(filepath.Join(dir, "cleanmgr.exe")), text("/d "+strings.TrimSuffix(os.Getenv("SystemDrive"), `\`)), nil, windows.SW_SHOWNORMAL)
+			if err == nil || errors.Is(err, windows.ERROR_CANCELLED) {
+				return nil
+			}
+		}
+		return shellOpen("ms-settings:storagesense", "")
+	case "storage":
+		return shellOpen("ms-settings:storagesense", "")
+	case "apps":
+		return shellOpen("ms-settings:appsfeatures", "")
+	}
+	return errors.New(what)
+}
+
+// reveal opens Explorer with the file marked in it.
+func reveal(path string) error {
+	c := exec.Command("explorer.exe")
+	// Explorer reads its line in its own way, and a file name cannot hold a quote.
+	c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + path + `"`}
+	return c.Start()
+}
+
+const runKey = `SOFTWARE\Microsoft\Windows\CurrentVersion\Run`
+
+func watchLine() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return `"` + exe + `" --watch`
+}
+
+func isWatching() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetStringValue("Chinni")
+	return err == nil && strings.EqualFold(v, watchLine())
+}
+
+func setWatch(on bool) error {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	if !on {
+		if err := k.DeleteValue("Chinni"); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if watchLine() == "" {
+		return errors.New("exe")
+	}
+	return k.SetStringValue("Chinni", watchLine())
+}
+
+func binSize(drive string) int64 {
+	info := struct {
+		size  uint32
+		bytes int64
+		count int64
+	}{}
+	info.size = uint32(unsafe.Sizeof(info))
+	r, _, _ := shell32.NewProc("SHQueryRecycleBinW").Call(uintptr(unsafe.Pointer(text(drive))), uintptr(unsafe.Pointer(&info)))
+	if r != 0 {
+		return 0
+	}
+	return info.bytes
+}
+
+// iconData is NOTIFYICONDATAW.
+type iconData struct {
+	size             uint32
+	window           windows.HWND
+	id, flags        uint32
+	message          uint32
+	icon             windows.Handle
+	tip              [128]uint16
+	state, stateMask uint32
+	info             [256]uint16
+	timeout          uint32
+	title            [64]uint16
+	infoFlags        uint32
+	guid             windows.GUID
+	balloonIcon      windows.Handle
+}
+
+type windowClass struct {
+	size, style        uint32
+	proc               uintptr
+	extra, windowExtra int32
+	instance           windows.Handle
+	icon, cursor, back windows.Handle
+	menu, name         *uint16
+	small              windows.Handle
+}
+
+// notify shows a message in the corner and waits. It tells whether it was pressed, and how far it came:
+// 0 Windows showed it, 2 Windows took it but kept it quiet, 3 no window, 4 Windows refused it.
+func notify(title, message string) (bool, int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	const (
+		callback             = 0x8001
+		pressed, left, clock = 0x0405, 0x0404, 0x0113
+		shown                = 0x0402
+		mouseUp              = 0x0202
+	)
+	yes, state := false, 2
+	quit := user32.NewProc("PostQuitMessage")
+	other := user32.NewProc("DefWindowProcW")
+	class := windowClass{name: text("ChinniXabar"), proc: windows.NewCallback(func(h windows.HWND, m uint32, wp, lp uintptr) uintptr {
+		switch {
+		case m == callback && uint32(lp) == shown:
+			state = 0
+			return 0
+		case m == callback && (uint32(lp) == pressed || uint32(lp) == mouseUp):
+			yes = true
+			quit.Call(0)
+			return 0
+		case m == callback && uint32(lp) == left, m == clock:
+			quit.Call(0)
+			return 0
+		}
+		r, _, _ := other.Call(uintptr(h), uintptr(m), wp, lp)
+		return r
+	})}
+	class.size = uint32(unsafe.Sizeof(class))
+	var self windows.Handle
+	_ = windows.GetModuleHandleEx(0, nil, &self)
+	class.instance = self
+	user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&class)))
+	h, _, _ := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(class.name)), 0, 0, 0, 0, 0, 0, 0, uintptr(self), 0)
+	if h == 0 {
+		return false, 3
+	}
+	d := iconData{window: windows.HWND(h), id: 1, flags: 1 | 2 | 4 | 16, message: callback, infoFlags: 4 | 0x20}
+	d.size = uint32(unsafe.Sizeof(d))
+	// The icon of the program, by its name in winres.json.
+	img, _, _ := user32.NewProc("LoadImageW").Call(uintptr(self), uintptr(unsafe.Pointer(text("APP"))), 1, 0, 0, 0x40)
+	d.icon, d.balloonIcon = windows.Handle(img), windows.Handle(img)
+	if img == 0 {
+		d.infoFlags = 1
+	}
+	fill := func(to []uint16, s string) { u, _ := windows.UTF16FromString(s); copy(to[:len(to)-1], u) }
+	fill(d.tip[:], "Çinni")
+	fill(d.title[:], title)
+	fill(d.info[:], message)
+	set := shell32.NewProc("Shell_NotifyIconW")
+	if ok, _, _ := set.Call(0, uintptr(unsafe.Pointer(&d))); ok == 0 {
+		// Windows refuses the whole message over a picture of the wrong size.
+		d.infoFlags = 1
+		if ok, _, _ := set.Call(0, uintptr(unsafe.Pointer(&d))); ok == 0 {
+			return false, 4
+		}
+	}
+	defer set.Call(2, uintptr(unsafe.Pointer(&d)))
+	wait := 2 * time.Minute
+	if os.Getenv("CHINNI_TRIAL") != "" {
+		wait = 5 * time.Second
+	}
+	user32.NewProc("SetTimer").Call(h, 1, uintptr(wait.Milliseconds()), 0)
+	get, send := user32.NewProc("GetMessageW"), user32.NewProc("DispatchMessageW")
+	var m [8]uint64
+	for {
+		r, _, _ := get.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if int32(r) <= 0 {
+			return yes, state
+		}
+		send.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}
+
+// executeInfo is SHELLEXECUTEINFOW.
+type executeInfo struct {
+	size, mask            uint32
+	window                windows.HWND
+	verb, file, args, dir *uint16
+	show                  int32
+	instance              windows.Handle
+	list                  uintptr
+	class                 *uint16
+	classKey              windows.Handle
+	hotKey                uint32
+	icon, process         windows.Handle
+}
+
+var errRefused = errors.New("Administrator ruxsati berilmadi")
+
+// runTool starts one of the tools of Windows itself as administrator and waits for its end.
+// The app never becomes administrator: Windows asks about its own signed program.
+func runTool(what string) error {
+	if what != "parts" {
+		return errors.New(what)
+	}
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	// Without /ResetBase, which would make every installed update permanent.
+	i := executeInfo{mask: 0x40 | 0x100, verb: text("runas"), file: text(filepath.Join(dir, "Dism.exe")), args: text("/Online /Cleanup-Image /StartComponentCleanup /NoRestart"), show: windows.SW_HIDE}
+	i.size = uint32(unsafe.Sizeof(i))
+	if ok, _, err := shell32.NewProc("ShellExecuteExW").Call(uintptr(unsafe.Pointer(&i))); ok == 0 {
+		if errors.Is(err, windows.ERROR_CANCELLED) {
+			return errRefused
+		}
+		return errors.New("Windows vositasi oçilmadi")
+	}
+	if i.process == 0 {
+		return errors.New("Windows vositasi oçilmadi")
+	}
+	defer windows.CloseHandle(i.process)
+	if _, err := windows.WaitForSingleObject(i.process, windows.INFINITE); err != nil {
+		return err
+	}
+	var code uint32
+	if err := windows.GetExitCodeProcess(i.process, &code); err != nil {
+		return err
+	}
+	// 3010: done, the rest at the next start.
+	if code != 0 && code != 3010 {
+		return errors.New("Windows vositasi xato bilan tugadi (" + strconv.FormatUint(uint64(code), 10) + ")")
+	}
+	return nil
+}

@@ -1,0 +1,30 @@
+name: Windows
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  sinov:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go vet ./...
+      - run: go test -v ./...
+      - run: scripts/build.sh
+        shell: bash
+      - run: scripts/smoke.ps1 -Exe "$PWD\dist\Chinni.exe" -Out "$PWD\rasm"
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Chinni
+          path: |
+            dist/Chinni.exe
+            rasm

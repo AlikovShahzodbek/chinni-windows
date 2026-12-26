@@ -1,0 +1,27 @@
+# Çinni, Windows uçun
+
+C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/AlbatrosPromotions/chinni) ğoyasi va xavfsizlik qoidalari asosida Windows uçun qaytadan yozilgan. Bitta `Chinni.exe`, örnatiş va administrator huquqi kerak emas.
+
+## Nima qiladi
+- **Keraksiz fayllar:** Temp, brauzer va ilovalar keşi, xato hisobotlari, qolib ketgan yangilanişlar.
+- **Dasturçi axlati:** npm, Gradle, NuGet, pip, Android, Unity, kod muharrirlari, AI modellar.
+- **Katta fayllar:** 100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar.
+- **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani.
+- **Bir xil fayllar:** foydalanuvçi papkasi va boşqa içki disklarda (masalan, D). Oxirgi nusxa heç qaçon ketmaydi.
+- **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
+- **Haftalik tekşiruv** (özingiz yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
+
+## Heç narsa özi öçmaydi
+- Tozalangan narsa avval Çinni Savatiga köçadi (`%LOCALAPPDATA%\Chinni\Savat`, boşqa diskda `Chinni Savati`), undan joyiga qaytarsa böladi. Joy Savatdan butunlay öçirilgaç böşaydi, u alohida söraladi.
+- Windowsning öz Savati işlatilmaydi: u siğmagan narsani indamay butunlay öçiradi.
+- Oçiq ilovaning keşiga tegilmaydi. Bu tekşiruvda ham, köçirişdan oldin ham qaraladi.
+- Faqat `core/places.go` jadvalidagi joylar va siz tanlagan katta yoki bir xil fayllar köçadi. Havolalar (junction, symlink) va OneDrive fayllariga tegilmaydi.
+- Internetga heç narsa yuborilmaydi.
+
+## Işlatiş
+Windows 10 yoki 11. Oyna Windows bilan keladigan Edge orqali çiziladi. Ilova imzolanmagan, şuning uçun birinçi oçilişda SmartScreen ogohlantirişi mumkin: “Подробнее / More info”, keyin “Run anyway”.
+
+## Kodidan yiğiş
+Go kerak (`go.mod` dagi versiya). `scripts/build.sh` tayyor ilovani `dist/Chinni.exe` ga qöyadi. Testlar: `go test ./...`.
+
+Soxta papkada sinaş: `CHINNI_SANDBOX=<papka>`. Öçirişni heç qaçon haqiqiy fayllarda sinamang.
