@@ -27,16 +27,55 @@ const (
 	mapMost = 60
 )
 
-// Map adds up the whole disk. Nothing is changed.
-func Map(root string, progress Progress) *Node {
+// Map adds up a folder or the whole disk. Nothing is changed.
+func Map(root string, progress Progress) *Node { return read(root, 32, nil, progress) }
+
+// read does it for Map, and for t, when given, adds up by owner too.
+func read(root string, atOnce int, t *tally, progress Progress) *Node {
 	var found atomic.Int64
 	// Most of the time goes to waiting for the disk, so many folders are asked for at once.
-	readers := make(chan struct{}, 32)
-	var read func(path string, e Entry, depth int) *Node
-	read = func(path string, e Entry, depth int) *Node {
+	readers := make(chan struct{}, atOnce)
+	var walk func(path string, e Entry, depth int, names []string, who string) *Node
+	walk = func(path string, e Entry, depth int, names []string, who string) *Node {
 		n := &Node{Name: e.Name, Dir: true}
 		list, err := List(path)
 		n.Denied = err != nil
+		// Whose it is, is settled a few folders down; from there on names are not needed.
+		settled := names == nil
+		if t != nil && !settled && len(names) > 0 {
+			if who, settled = t.owner(names); settled {
+				names = nil
+			}
+		}
+		var own int64
+		var came map[string]int64
+		note := func(c Entry) {
+			if t == nil {
+				return
+			}
+			date := ""
+			if !c.Created.Before(t.since) {
+				date = c.Created.Local().Format(dateForm)
+			}
+			if len(names) == 0 && !settled {
+				// A file right on the disk.
+				w, _ := t.owner([]string{c.Name})
+				w, _, _ = strings.Cut(w, "\x00")
+				var one map[string]int64
+				if date != "" {
+					one = map[string]int64{date: c.Size}
+				}
+				t.add(w, c.Size, one, false)
+				return
+			}
+			own += c.Size
+			if date != "" {
+				if came == nil {
+					came = map[string]int64{}
+				}
+				came[date] += c.Size
+			}
+		}
 		if progress != nil && depth < 6 {
 			progress(path, found.Load())
 		}
@@ -48,6 +87,7 @@ func Map(root string, progress Progress) *Node {
 			case !c.Dir:
 				n.Size += c.Size
 				found.Add(c.Size)
+				note(c)
 				if c.Size >= mapFrom {
 					kids[i] = &Node{Name: c.Name, Size: c.Size}
 				} else {
@@ -55,17 +95,24 @@ func Map(root string, progress Progress) *Node {
 				}
 			default:
 				next := filepath.Join(path, c.Name)
+				var deeper []string
+				if !settled {
+					deeper = append(append(make([]string, 0, len(names)+1), names...), c.Name)
+				}
 				select {
 				case readers <- struct{}{}:
 					wg.Add(1)
 					go func() {
 						defer func() { <-readers; wg.Done() }()
-						kids[i] = read(next, c, depth+1)
+						kids[i] = walk(next, c, depth+1, deeper, who)
 					}()
 				default:
-					kids[i] = read(next, c, depth+1)
+					kids[i] = walk(next, c, depth+1, deeper, who)
 				}
 			}
+		}
+		if t != nil && who != "" && (own > 0 || n.Denied) {
+			t.add(who, own, came, n.Denied)
 		}
 		wg.Wait()
 		for _, k := range kids {
@@ -90,7 +137,11 @@ func Map(root string, progress Progress) *Node {
 		}
 		return n
 	}
-	return read(root, Entry{Name: root, Dir: true}, 0)
+	var top []string
+	if t != nil {
+		top = []string{}
+	}
+	return walk(root, Entry{Name: root, Dir: true}, 0, top, "")
 }
 
 // At finds a folder by the names that lead to it.
@@ -160,19 +211,21 @@ func Remember(w Workspace) Memory {
 	return m
 }
 
-func (m Memory) Save(w Workspace) error {
-	data, err := json.Marshal(m)
+func (m Memory) Save(w Workspace) error { return saveJSON(w, w.memory(), m) }
+
+func saveJSON(w Workspace, file string, v any) error {
+	data, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(w.Own(), 0o700); err != nil {
 		return err
 	}
-	tmp := w.memory() + ".tmp"
+	tmp := file + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, w.memory())
+	return os.Rename(tmp, file)
 }
 
 // Note writes down today's free space, one line a day.

@@ -64,8 +64,10 @@ type State struct {
 	// Remains are what the program LeftBy left, waiting for the person to decide.
 	Remains []core.Item `json:"remains"`
 	LeftBy  string      `json:"leftBy"`
-	Watch   bool        `json:"watch"`
-	Days    []core.Day  `json:"days"`
+	// History is null until the disk has been read once.
+	History *core.History `json:"history"`
+	Watch   bool          `json:"watch"`
+	Days    []core.Day    `json:"days"`
 }
 
 type server struct {
@@ -85,6 +87,7 @@ type server struct {
 	remains []core.Item
 	leftBy  string
 	stopped bool
+	history *core.History
 	before  *core.Snapshot
 	days    []core.Day
 
@@ -99,6 +102,7 @@ func newServer(w core.Workspace, key, host string) *server {
 	m.Note(time.Now(), free)
 	_ = m.Save(w)
 	s.days, s.before = m.Days, m.Map
+	s.history = core.OpenDiary(w).History(m.Days, time.Now())
 	return s
 }
 
@@ -223,7 +227,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, Watch: on, Days: s.days}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Days: s.days}
 }
 
 // run starts one thing in the background, unless another is still going.
@@ -272,17 +276,23 @@ func (s *server) scan() {
 }
 
 func (s *server) draw() {
-	tree := core.Map(s.w.Drive, func(p string, n int64) { s.at(p, n, true) })
+	tree, reading := core.Survey(s.w, false, func(p string, n int64) { s.at(p, n, true) })
 	now := time.Now()
+	d := core.OpenDiary(s.w)
+	d.Note(reading)
+	_ = d.Save(s.w)
 	m := core.Remember(s.w)
+	_, free := core.Space(s.w.Drive)
+	m.Note(now, free)
 	before := m.Map
 	// Two looks on one day compare with the same earlier one.
 	if before == nil || now.Sub(before.When) > 20*time.Hour {
 		snap := tree.Snapshot()
 		m.Map = &snap
-		_ = m.Save(s.w)
 	}
+	_ = m.Save(s.w)
 	s.mu.Lock()
+	s.days, s.history = m.Days, d.History(m.Days, now)
 	s.tree, s.mapped, s.before = tree, &now, before
 	s.mu.Unlock()
 }

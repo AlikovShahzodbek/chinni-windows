@@ -38,6 +38,7 @@ func entry(folder string, d *windows.Win32finddata) Entry {
 		Size:     int64(d.FileSizeHigh)<<32 | int64(d.FileSizeLow),
 		Modified: time.Unix(0, d.LastWriteTime.Nanoseconds()),
 		Accessed: time.Unix(0, d.LastAccessTime.Nanoseconds()),
+		Created:  time.Unix(0, d.CreationTime.Nanoseconds()),
 	}
 	if a&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 		// The mark of OneDrive and its like stands on ordinary files and folders; every other mark leads elsewhere.

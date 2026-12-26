@@ -20,6 +20,8 @@ type Entry struct {
 	Size     int64
 	Modified time.Time
 	Accessed time.Time
+	// Created is when it came to this disk.
+	Created time.Time
 }
 
 // Same tells whether two paths name the same place. Windows does not tell capital letters apart.

@@ -112,8 +112,11 @@ func watch(w core.Workspace) {
 	m := core.Remember(w)
 	m.Note(now, free)
 	_ = m.Save(w)
+	keepDiary(w, now, trial)
 	weekly := trial || core.WeekIsOver(m.Checked, now)
-	if !weekly && !core.ShouldTell(total, free, 1<<62, m.Notified, now) {
+	fill := core.Forecast(m.Days, now)
+	soon := fill.Known && fill.Days >= 0 && fill.Days <= 14 && now.Sub(m.Notified) >= 7*24*time.Hour
+	if !weekly && !soon && !core.ShouldTell(total, free, 1<<62, m.Notified, now) {
 		return
 	}
 	safe := int64(0)
@@ -127,7 +130,7 @@ func watch(w core.Workspace) {
 	if weekly {
 		m.Checked = now
 	}
-	if tellNow := trial || full || (weekly && safe >= core.WorthCleaning); !tellNow {
+	if tellNow := trial || full || soon || (weekly && safe >= core.WorthCleaning); !tellNow {
 		_ = m.Save(w)
 		return
 	}
@@ -135,6 +138,9 @@ func watch(w core.Workspace) {
 	_ = m.Save(w)
 	drive := filepath.VolumeName(w.Drive)
 	title, text := "Haftalik tekşiruv", fmt.Sprintf("%s keraksiz fayl yiğildi, %s diskida %s böş.", size(safe), drive, size(free))
+	if soon && !full {
+		title, text = drive+" disk tölib boryapti", fmt.Sprintf("Şu tezlikda taxminan %d kunda töladi, hozir %s böş.", max(1, fill.Days), size(free))
+	}
 	if full {
 		title, text = drive+" disk tölib qolyapti", fmt.Sprintf("%s böş qoldi.", size(free))
 		if safe > 0 {
@@ -149,6 +155,26 @@ func watch(w core.Workspace) {
 		if exe, err := os.Executable(); err == nil {
 			start(exe, "--check")
 		}
+	}
+}
+
+// keepDiary reads the disk once a day for the history, in the background.
+func keepDiary(w core.Workspace, now time.Time, trial bool) {
+	due := func(battery bool) bool {
+		d := core.OpenDiary(w)
+		return d.Due(now, battery) || (trial && d.Last != nil)
+	}
+	if !due(onBattery()) {
+		return
+	}
+	calm(true)
+	_, r := core.Survey(w, true, nil)
+	calm(false)
+	// The app may have written meanwhile.
+	if due(false) {
+		d := core.OpenDiary(w)
+		d.Note(r)
+		_ = d.Save(w)
 	}
 }
 

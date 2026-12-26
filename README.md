@@ -8,6 +8,7 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **Katta fayllar:** 100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar.
 - **Dasturlar:** dasturni öz öçirgiçi olib taşlaydi, keyin undan `AppData` da qolgan papkalar topiladi va Savatga köçadi. Nomi aynan mos kelmasa yoki boşqa dastur işlatsa, taklif qilinmaydi. `Program Files`, `ProgramData` va registrga tegilmaydi.
 - **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani.
+- **Disk tarixi:** oxirgi 30 kunda diskni kunma-kun nima töldirgani va şu tezlikda neça kunda tölişi. Birinçi kuni fayllar paydo bölgan sanadan tiklanadi, keyingi kunlar aniq farq bilan yoziladi. Yozuv faqat şu kompyuterda (`tarix.json`).
 - **Bir xil fayllar:** foydalanuvçi papkasi va boşqa içki disklarda (masalan, D). Oxirgi nusxa heç qaçon ketmaydi.
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
 - **Haftalik tekşiruv** (özingiz yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.

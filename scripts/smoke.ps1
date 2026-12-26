@@ -93,6 +93,11 @@ Remove-Item $reg
 $s = Ask '/map'
 $m = Invoke-RestMethod "$base/map" -Headers $key
 Must ($m.parts[0].name -eq 'Users') 'disk xaritasi'
+$h = $s.history; $was = $h.days[-1].grew
+Must ($h.days.Count -eq 30 -and $h.days[-1].traced -and $was -gt 300MB -and ($h.month.name -contains 'Videolar')) "disk tarixi boşlandi: $($h.month.name -join ', ')"
+Put "$user\Videos\yangi.mp4" 80 0
+$s = Ask '/map'
+Must ($s.history.days[-1].grew - $was -eq 80MB) 'keyingi öqişda faqat yangi qöşilgani yozildi'
 $s = Ask '/watch' @{ on = $true }; Must $s.watch 'ogohlantiriş yoqildi'
 $s = Ask '/watch' @{ on = $false }; Must (-not $s.watch) 'ogohlantiriş öçdi'
 try { Invoke-RestMethod "$base/state" | Out-Null; $open = $true } catch { $open = $false }
@@ -103,8 +108,10 @@ Must ($p.WaitForExit(90000)) 'oyna yopilgaç dastur ham yopildi'
 
 (New-Object -ComObject Shell.Application).MinimizeAll()
 $env:CHINNI_TRIAL = '1'
+$tarix = "$local\Chinni\tarix.json"; $old = (Get-Item $tarix).LastWriteTimeUtc
 $w = Start-Process $Exe -ArgumentList '--watch' -PassThru; Start-Sleep 4; Shot 'xabar'
 Must ($w.WaitForExit(60000) -and $w.ExitCode -in 0, 2) "ogohlantiriş Windowsga berildi (0: körsatdi, 2: jim saqladi): $($w.ExitCode)"
+Must ((Get-Item $tarix).LastWriteTimeUtc -gt $old) 'kunlik öqiş oynasiz ham yozildi'
 $env:CHINNI_TRIAL = $null
 
 # Haqiqiy disk: faqat qaraladi.
@@ -119,5 +126,8 @@ Must ($s.apps.Count -gt 5) 'haqiqiy dasturlar röyxati olindi'
 $t = Get-Date; $s = Ask '/map'; $m = Invoke-RestMethod "$base/map" -Headers $key
 Write-Host ("haqiqiy xarita: {0:n1} s, {1:n1} GB, band {2:n1} GB" -f ((Get-Date) - $t).TotalSeconds, ($m.size / 1GB), (($s.total - $s.free) / 1GB))
 Must ($m.size -gt 10GB) 'haqiqiy disk ölçandi'
+$s.history.month | ForEach-Object { Write-Host ("     tarix {0,8:n0} MB  {1}" -f ($_.size / 1MB), $_.name) }
+Write-Host ("     kunlar, GB: " + (($s.history.days | ForEach-Object { '{0:n1}' -f ($_.grew / 1GB) }) -join ' '))
+Must ($s.history.month.Count -gt 0) 'haqiqiy disk tarixi tiklandi'
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 Must ($p.WaitForExit(90000)) 'yopildi'
