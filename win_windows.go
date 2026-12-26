@@ -81,6 +81,8 @@ func openTool(what string) error {
 		return shellOpen("ms-settings:storagesense", "")
 	case "storage":
 		return shellOpen("ms-settings:storagesense", "")
+	case "taskbar":
+		return shellOpen("ms-settings:taskbar", "")
 	case "apps":
 		return shellOpen("ms-settings:appsfeatures", "")
 	}
