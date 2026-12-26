@@ -36,11 +36,11 @@ func TestTheFirstReadingLooksBack(t *testing.T) {
 	p := newPC(t)
 	now := time.Now()
 	ago := func(n int) string { return now.AddDate(0, 0, -n).Format(dateForm) }
-	p.put(filepath.Join(p.w.Local, "Discord", "deep", "er", "a"), 30_000_000, 3)
-	p.put(filepath.Join(p.w.Roaming, "discord", "b"), 25_000_000, 3)
-	p.put(filepath.Join(p.w.Home, "Downloads", "c"), 40_000_000, 50)
-	p.put(filepath.Join(p.w.Home, "Downloads", "d"), 1_000_000, 3)
-	p.put(filepath.Join(p.w.Drive, "pagefile.sys"), 21_000_000, 0)
+	p.born(p.put(filepath.Join(p.w.Local, "Discord", "deep", "er", "a"), 30_000_000, 3), 3)
+	p.born(p.put(filepath.Join(p.w.Roaming, "discord", "b"), 25_000_000, 3), 3)
+	p.born(p.put(filepath.Join(p.w.Home, "Downloads", "c"), 40_000_000, 50), 50)
+	p.born(p.put(filepath.Join(p.w.Home, "Downloads", "d"), 1_000_000, 3), 3)
+	p.born(p.put(filepath.Join(p.w.Drive, "pagefile.sys"), 21_000_000, 0), 0)
 	tree, r := Survey(p.w, true, nil)
 	total := int64(0)
 	for _, n := range r.Sizes {
@@ -60,7 +60,6 @@ func TestTheFirstReadingLooksBack(t *testing.T) {
 	d = OpenDiary(p.w)
 	h := d.History(nil, now)
 	day := h.Days[len(h.Days)-4]
-	// Files are older than their folder by the clock of the test at midnight, so the day is taken from the file.
 	if day.Date != ago(3) || !day.Traced || day.Grew != 56_000_000 || day.Who[0].Size != 55_000_000 || !strings.EqualFold(day.Who[0].Name, "discord") || day.Who[1].Name != restName {
 		t.Fatalf("%+v", day)
 	}

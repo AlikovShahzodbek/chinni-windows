@@ -5,6 +5,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestBusyFolderStays(t *testing.T) {
@@ -49,5 +52,23 @@ func TestJunctionIsNotFollowed(t *testing.T) {
 func TestRunningSeesItself(t *testing.T) {
 	if r := Running(); !r["core.test.exe"] {
 		t.Fatal(r)
+	}
+}
+
+// born sets when a file came to the disk, which Chtimes does not.
+func (p *pc) born(path string, days int) {
+	p.Helper()
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		p.Fatal(err)
+	}
+	h, err := windows.CreateFile(name, windows.FILE_WRITE_ATTRIBUTES, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		p.Fatal(err)
+	}
+	defer windows.CloseHandle(h)
+	t := windows.NsecToFiletime(time.Now().AddDate(0, 0, -days).UnixNano())
+	if err := windows.SetFileTime(h, &t, nil, nil); err != nil {
+		p.Fatal(err)
 	}
 }
