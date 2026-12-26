@@ -74,6 +74,7 @@ type panel struct {
 	fontDPI int32
 	again   uint32
 	keep    bool
+	added   bool
 }
 
 func trayLine() string {
@@ -106,10 +107,12 @@ func setTray(on bool) error {
 		return err
 	}
 	defer k.Close()
+	// One that is closing, or that another copy of the program has put there, must be gone before the new one comes.
+	if h := findPanel(); h != 0 {
+		user32.NewProc("PostMessageW").Call(h, wmClose, 0, 0)
+		within(2*time.Second, func() bool { return findPanel() == 0 })
+	}
 	if !on {
-		if h := findPanel(); h != 0 {
-			user32.NewProc("PostMessageW").Call(h, wmClose, 0, 0)
-		}
 		if err := k.DeleteValue(trayValue); err != nil && err != registry.ErrNotExist {
 			return err
 		}
@@ -122,8 +125,104 @@ func setTray(on bool) error {
 	if err := k.SetStringValue(trayValue, trayLine()); err != nil {
 		return err
 	}
-	start(exe, "--tray")
+	start(exe, "--tray", "--new")
+	if within(6*time.Second, iconStands) {
+		within(2*time.Second, promote)
+	}
 	return nil
+}
+
+func within(most time.Duration, done func() bool) bool {
+	for end := time.Now().Add(most); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if done() {
+			return true
+		}
+	}
+	return done()
+}
+
+// keepTray brings the icon back when it was switched on but is not running.
+func keepTray() {
+	if exe, err := os.Executable(); err == nil && hasTray() && findPanel() == 0 {
+		start(exe, "--tray")
+	}
+}
+
+// iconStands asks Windows itself whether it has the icon, beside the clock or under the arrow.
+func iconStands() bool {
+	h := findPanel()
+	if h == 0 {
+		return false
+	}
+	who := struct {
+		size   uint32
+		window uintptr
+		id     uint32
+		guid   windows.GUID
+	}{window: h, id: 1}
+	who.size = uint32(unsafe.Sizeof(who))
+	var at rect
+	r, _, _ := shell32.NewProc("Shell_NotifyIconGetRect").Call(uintptr(unsafe.Pointer(&who)), uintptr(unsafe.Pointer(&at)))
+	return r == 0
+}
+
+// iconEntry is where Windows 11 remembers whether this program's icon stands beside the clock or under the arrow.
+func iconEntry(access uint32) (registry.Key, bool) {
+	const all = `Control Panel\NotifyIconSettings`
+	exe, err := os.Executable()
+	if err != nil {
+		return 0, false
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, all, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return 0, false
+	}
+	defer k.Close()
+	names, _ := k.ReadSubKeyNames(-1)
+	for _, n := range names {
+		e, err := registry.OpenKey(registry.CURRENT_USER, all+`\`+n, access)
+		if err != nil {
+			continue
+		}
+		v, _, err := e.GetStringValue("ExecutablePath")
+		// The best known folders are written as {number}\rest.
+		if _, rest, ok := strings.Cut(v, "}"); ok && strings.HasPrefix(v, "{") && len(rest) > 1 && len(exe) > len(rest) {
+			v = exe[:len(exe)-len(rest)] + rest
+		}
+		if err == nil && strings.EqualFold(v, exe) {
+			return e, true
+		}
+		e.Close()
+	}
+	return 0, false
+}
+
+// promote moves the icon out from under the arrow, where Windows 11 puts every new one. It is done only when the
+// person switches the icon on: whoever hides it later keeps it hidden.
+func promote() bool {
+	e, ok := iconEntry(registry.QUERY_VALUE | registry.SET_VALUE)
+	if !ok {
+		return false
+	}
+	defer e.Close()
+	return e.SetDWordValue("IsPromoted", 1) == nil
+}
+
+// trayAt: "shown" beside the clock, "hidden" under the arrow, "missing" when it is on but Windows has no such icon.
+func trayAt() string {
+	if !hasTray() {
+		return ""
+	}
+	if !iconStands() {
+		return "missing"
+	}
+	if e, ok := iconEntry(registry.QUERY_VALUE); ok {
+		defer e.Close()
+		if v, _, err := e.GetIntegerValue("IsPromoted"); err == nil && v == 1 {
+			return "shown"
+		}
+	}
+	return "hidden"
 }
 
 func dark() bool {
@@ -136,8 +235,8 @@ func dark() bool {
 	return err == nil && v == 0
 }
 
-// tray stays until it is told to go. It returns at once when there is one already.
-func tray(w core.Workspace) {
+// tray stays until it is told to go. It returns at once when there is one already. A new one says where it is.
+func tray(w core.Workspace, fresh bool) {
 	if findPanel() != 0 {
 		return
 	}
@@ -166,8 +265,20 @@ func tray(w core.Workspace) {
 	p.icon = iconData{window: windows.HWND(p.h), id: 1, flags: 1 | 2 | 4, message: wmTray}
 	p.icon.size = uint32(unsafe.Sizeof(p.icon))
 	p.icon.icon = windows.Handle(ui(user32, "LoadImageW", uintptr(self), uintptr(unsafe.Pointer(text("APP"))), 1, ui(user32, "GetSystemMetrics", 49), ui(user32, "GetSystemMetrics", 50), 0))
-	p.last, _ = slow.Look(w.Drive)
+	if p.icon.icon == 0 {
+		// Without a picture the icon would stand there unseen.
+		p.icon.icon = windows.Handle(ui(user32, "LoadIconW", 0, 32512))
+	}
 	p.put(0)
+	if fresh && p.added {
+		d := p.icon
+		d.flags, d.infoFlags = d.flags|16, 1|0x10
+		fill := func(to []uint16, s string) { u, _ := windows.UTF16FromString(s); copy(to[:len(to)-1], u) }
+		fill(d.title[:], "Belgi yoqildi")
+		fill(d.info[:], "Soat yonida körinmasa, u yerdagi ^ belgisini bosing. Bosganda kompyuter nega sekinligini aytadi.")
+		shell32.NewProc("Shell_NotifyIconW").Call(1, uintptr(unsafe.Pointer(&d)))
+	}
+	p.last, _ = slow.Look(w.Drive)
 	ui(user32, "SetTimer", p.h, 1, 1500, 0)
 	if os.Getenv("CHINNI_TRIAL") != "" {
 		// For a test without a hand on the mouse: open by itself, write down what was seen, and go.
@@ -190,13 +301,19 @@ func (p *panel) put(what uintptr) {
 	p.icon.tip = [128]uint16{}
 	u, _ := windows.UTF16FromString(tip)
 	copy(p.icon.tip[:len(p.icon.tip)-1], u)
-	if ok, _, _ := shell32.NewProc("Shell_NotifyIconW").Call(what, uintptr(unsafe.Pointer(&p.icon))); ok == 0 && what == 1 {
-		// Right after signing in the bar may not be there yet.
+	ok, _, _ := shell32.NewProc("Shell_NotifyIconW").Call(what, uintptr(unsafe.Pointer(&p.icon)))
+	if ok == 0 && what == 1 {
 		p.put(0)
+		return
 	}
+	p.added = ok != 0 && what != 2
 }
 
 func (p *panel) look() {
+	// Right after signing in the bar may not be there yet.
+	if !p.added {
+		p.put(0)
+	}
 	now, err := slow.Look(p.w.Drive)
 	if err != nil {
 		return

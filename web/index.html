@@ -604,7 +604,9 @@ function drawSettings(){
     el("input",{type:"checkbox",class:"switch",role:"switch",checked:on,onchange:async e=>{e.target.disabled=true;await post(to,{on:e.target.checked})}}))
   return[head(s.name,s.about),el("div",{class:"sheet"},
     line("watch","Haftalik tekşiruv","Haftada bir tekşiradi, keraksiz fayl yiğilsa yoki disk tölsa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi",state.watch,"/watch"),
-    line("slow","Soat yonidagi belgi","Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab",state.tray,"/tray"))]
+    line("slow","Soat yonidagi belgi","Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab",state.tray,"/tray"),
+    state.trayAt==="hidden"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},"Belgi ^ ostida turibdi"),el("span",{},"Soat yonidagi ^ ni bossangiz körinadi. Doim körinib turişi uçun uni soat yoniga surib qöying yoki Windows sozlamasida “Çinni”ni yoqing (Другие значки в области уведомлений)")),el("button",{class:"plain",onclick:()=>post("/open",{what:"taskbar"})},"Windows sozlamasi")):null,
+    state.trayAt==="missing"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},"Belgi hozir işlamayapti"),el("span",{class:"warn"},"Yoqilgan, lekin Windowsda körinmadi")),el("button",{class:"plain",onclick:e=>{e.target.disabled=true;post("/tray",{on:true})}},"Qayta yoqiş")):null)]
 }
 
 async function clean(s){

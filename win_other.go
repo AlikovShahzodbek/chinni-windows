@@ -21,12 +21,14 @@ func openTool(string) error                   { return errNone }
 func reveal(string) error                     { return errNone }
 func start(string, ...string)                 {}
 
-func isWatching() bool     { return false }
-func setWatch(bool) error  { return errNone }
-func hasTray() bool        { return false }
-func setTray(bool) error   { return errNone }
-func tray(core.Workspace)  {}
-func binSize(string) int64 { return 0 }
+func isWatching() bool          { return false }
+func setWatch(bool) error       { return errNone }
+func hasTray() bool             { return false }
+func setTray(bool) error        { return errNone }
+func trayAt() string            { return "" }
+func keepTray()                 {}
+func tray(core.Workspace, bool) {}
+func binSize(string) int64      { return 0 }
 
 func onBattery() bool { return false }
 func calm(bool)       {}

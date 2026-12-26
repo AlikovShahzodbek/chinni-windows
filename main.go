@@ -45,7 +45,7 @@ func main() {
 		os.Exit(1)
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--tray" {
-		tray(w)
+		tray(w, len(os.Args) > 2 && os.Args[2] == "--new")
 		return
 	}
 	file := filepath.Join(w.Own(), "oyna.json")
@@ -75,6 +75,7 @@ func main() {
 		s.run("scan", s.scan)
 	}
 	go func() { _ = http.Serve(l, s) }()
+	keepTray()
 	if quiet {
 		fmt.Println(url)
 	} else if err := openWindow(w, url); err != nil {

@@ -155,6 +155,15 @@ $s = Ask '/map'
 Must ($s.history.days[-1].grew - $was -eq 80MB) 'keyingi öqişda faqat yangi qöşilgani yozildi'
 $s = Ask '/watch' @{ on = $true }; Must $s.watch 'ogohlantiriş yoqildi'
 $s = Ask '/watch' @{ on = $false }; Must (-not $s.watch) 'ogohlantiriş öçdi'
+$s = Ask '/tray' @{ on = $true }; Start-Sleep 2; $s = State; Shot 'belgi'
+$kalit = Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object ExecutablePath -like '*Chinni.exe'
+Write-Host "     belgi: $($s.trayAt) | $($kalit.ExecutablePath) | IsPromoted $($kalit.IsPromoted)"
+Must ($s.tray -and $s.trayAt -in 'shown', 'hidden') 'soat yonidagi belgi Windowsda bor'
+Stop-Process -Force -Id (Get-CimInstance Win32_Process -Filter "Name='Chinni.exe'" | Where-Object CommandLine -like '*--tray*').ProcessId; Start-Sleep 2
+Must ((State).trayAt -eq 'missing') 'yöqolgan belgi sezildi'
+$s = Ask '/tray' @{ on = $true }; Must ($s.trayAt -in 'shown', 'hidden') 'belgi qaytdi'
+$s = Ask '/tray' @{ on = $true }; Must ($s.trayAt -in 'shown', 'hidden') 'ketma-ket yoqilganda ham bor'
+$s = Ask '/tray' @{ on = $false }; Must (-not $s.tray -and $s.trayAt -eq '') 'belgi öçdi'
 try { Invoke-RestMethod "$base/state" | Out-Null; $open = $true } catch { $open = $false }
 Must (-not $open) 'kalitsiz sorov rad etildi'
 $held.Close()
