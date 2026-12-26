@@ -115,6 +115,15 @@ $s = Ask '/clean' @{ ids = @($toza.id, $band.id) }
 Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and (Test-Path "$repo\.claude\worktrees\band\yangi ğ.js")) "faqat toza nusxa köçdi: $($s.outcome.failed.reason)"
 $s = Ask '/erase' @{ ids = @(($s.basket | Where-Object name -eq 'dokon: toza').id) }
 Must ($s.outcome.count -eq 1 -and -not ((& git.exe -C $repo worktree list) -match 'toza') -and ((& git.exe -C $repo branch) -match 'claude/toza')) 'nusxa öçdi, brançi loyihada qoldi'
+# Oddiy gap bilan qidirish.
+$s = Ask '/index'
+function Find-Text($q) { Invoke-RestMethod "$base/find" -Method Post -Headers $key -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes((@{ what = $q } | ConvertTo-Json))) }
+$a = Find-Text '200 MB dan katta videolar'
+Must ($a.count -eq 1 -and $a.items[0].name -eq 'toy.mp4') "gap tuşunildi: $($a.heard.text -join ', ')"
+$a = Find-Text 'тўй расми'
+Must ($a.count -eq 1 -and $a.items[0].name -like 'toy*.jpg') "kirillça gap ham: $($a.items.name -join ', ')"
+$s = Ask '/clean' @{ ids = @($a.items[0].id) }
+Must ($s.outcome.count -eq 1 -and -not (Test-Path $a.items[0].path) -and (Find-Text 'тўй расми').count -eq 0) 'topilgan fayl Savatga köçdi'
 # Sinov dasturi: öçirgiçi faqat röyxatdagi öz yozuvini öçiradi.
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinniSinov'
 New-Item $reg -Force | Out-Null

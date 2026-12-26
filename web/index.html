@@ -83,6 +83,7 @@ dialog div{display:flex;justify-content:flex-end;gap:10px}
 .days button:hover::after,.days button:focus-visible::after{content:attr(data-tip);position:absolute;top:-22px;left:50%;translate:-50%;background:var(--ink);color:var(--sheet);font-size:12px;padding:3px 9px;border-radius:7px;white-space:nowrap;z-index:2;pointer-events:none}
 .days button:nth-child(-n+5)::after{left:0!important;translate:0!important}.days button:nth-last-child(-n+5)::after{left:auto!important;right:0;translate:0!important}
 .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:5px}
+.asks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;align-items:center}.asks span{background:var(--hover);border-radius:14px;padding:4px 12px;font-size:13px}.asks s{color:var(--soft);font-size:13px}.asks .find{margin:0;width:100%;font-size:16px;padding:12px 16px}
 .find{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin:0 0 14px;width:280px;user-select:text}
 </style>
 </head>
@@ -114,6 +115,7 @@ const shapes={
   large:"M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   dev:"M14 6l4-3 3 3-3 4M16 8L5 19a1.8 1.8 0 0 1-2.500-2.500L13.500 5.500",
   map:"M12 3v9h9M12 3a9 9 0 1 0 9 9",
+  search:"M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500L20 20",
   agents:"M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 9v6M17 9c0 4-10 2-10 6",
   freezer:"M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500",
   windows:"M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
@@ -139,6 +141,7 @@ const sum=a=>a.reduce((n,x)=>n+x.size,0)
 
 const sections={
   all:{name:"Umumiy"},
+  search:{name:"Qidiruv",about:"Oddiy gap bilan yozing, masalan “1 GB dan katta eski videolar”. Fayllarning nomi, hajmi va sanasiga qaraladi, içi oçilmaydi."},
   junk:{name:"Keraksiz fayllar",about:"Yiğilib qolgan vaqtinça fayllar. Ilovalar ularni özi qayta yaratadi, oçiq turganlarinikiga tegilmaydi."},
   large:{name:"Katta fayllar",about:"100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar. Heç biri oldindan belgilanmaydi, özingiz tanlaysiz."},
   dev:{name:"Dasturçi axlati",about:"Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar."},
@@ -151,7 +154,7 @@ const sections={
   windows:{name:"Windowsning özi",about:"Bularni Çinni özi öçirmaydi: Windowsning rasmiy vositasi yoki öz dasturi tozalaydi, Savatga tuşmaydi."},
   basket:{name:"Savat",about:"Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi."},
 }
-let state=null,view="all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null
+let state=null,view="all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null,asked="",answer=null,asking=0
 
 async function get(p,q){const r=await fetch(link(p,q));if(!r.ok)throw r.status;return r.json()}
 async function post(p,body={}){
@@ -162,7 +165,7 @@ const ticked=it=>ticks.has(it.id)?ticks.get(it.id):it.ticked
 const of=s=>s==="agents"?state.agents||[]:state.items.filter(i=>i.section===s)
 // What comes free when one of each set stays.
 const extra=()=>(state.copies||[]).reduce((n,c)=>n+c.size*(c.files.length-1),0)
-const chosen=s=>s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
+const chosen=s=>s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="search"?(answer?.items||[]).filter(i=>!i.open&&ticks.get(i.id)):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
 
 function confirmed(title,text,yes){
   const d=document.getElementById("ask");d.querySelector("h3").textContent=title;d.querySelector("p").textContent=text
@@ -179,7 +182,7 @@ function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},"Çinni"),
-    row("all"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),
+    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
       el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
@@ -188,7 +191,7 @@ function drawNav(){
 const plate=()=>el("img",{src:link("/lagan.svg"),alt:""})
 function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))),plate())}
 
-const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
+const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
   const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"
   return el("div",{class:"start on"},plate(),el("h2",{id:"b-n"}),busy.what==="uninstall"?null:el("p",{},doing[busy.what]+(heavy?". Oynani yopmang":slow?". Bu uzoq ketişi mumkin, kompyuterni öçirmang":"")),el("p",{class:"path",id:"b-p"}),
@@ -334,6 +337,44 @@ function drawCopies(){
   return[head(s.name,s.about,el("br"),sets.length?[mark("Ortiqçalarini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/copies")},"Qayta qidiriş")),sheet,foot("copies")]
 }
 
+async function seek(){
+  const mine=++asking,q=asked
+  if(!q.trim()){answer=null}
+  else{
+    const r=await fetch("/find",{method:"POST",headers:{"X-Chinni":key},body:JSON.stringify({what:q})})
+    if(mine!==asking)return
+    if(!r.ok)return
+    answer=await r.json()
+    if(mine!==asking)return
+    // A file out of sight must not go with the others.
+    const seen=new Set(answer.items.map(i=>i.id));for(const id of[...ticks.keys()])if(id.startsWith("found:")&&!seen.has(id))ticks.delete(id)
+  }
+  if(view==="search")fillSearch()
+}
+const tries=["1 GB dan katta eski videolar","yuklanmalardagi eski arxivlar","eng katta 10 ta fayl","bir yildan beri oçilmagan hujjatlar","oxirgi haftadagi skrinşotlar"]
+function fillSearch(){
+  const sheet=document.getElementById("found"),asks=document.getElementById("heard");if(!sheet)return
+  const a=answer
+  asks.replaceChildren(...(a?a.heard.map(h=>h.dropped?el("s",{title:"Bunday nom topilmadi"},h.text):el("span",{},h.text)):tries.map(t=>el("button",{class:"words",onclick:()=>{asked=t;document.getElementById("q").value=t;seek()}},t))))
+  const to=a&&a.go?el("button",{class:"row",onclick:()=>go(a.go)},sign(a.go),el("div",{class:"t"},el("b",{},`“${sections[a.go].name}” bölimini oçiş`),el("span",{},"Bu savolga şu bölim yaxşiroq javob beradi")),sign("go")):null
+  const rows=a?a.items.map(i=>el("label",{class:"row"},el("input",{type:"checkbox",checked:!i.open&&!!ticks.get(i.id),disabled:i.open,onchange:e=>{ticks.set(i.id,e.target.checked);document.querySelector("footer").replaceWith(foot("search"))}}),
+    el("div",{class:"t"},el("b",{title:i.path},i.name),el("span",{class:i.open?"warn":null},i.note)),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
+    el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see")))):[]
+  if(rows.length)rows.unshift(el("div",{class:"group"},el("span",{},`${a.count} ta topildi`+(a.count>a.items.length?`, birinçi ${a.items.length} tasi`:"")),el("span",{},size(a.bytes))))
+  else if(a&&!to)rows.push(el("div",{class:"empty"},el("b",{},"Topilmadi"),a.heard.some(h=>!h.dropped)?"Şartlardan birini olib taşlab köring.":"Boşqaça aytib köring yoki fayl nomidan bir bölak yozing."))
+  sheet.replaceChildren(...[to,...rows].filter(Boolean));sheet.hidden=!sheet.children.length
+  document.querySelector("footer")?.replaceWith(foot("search"))
+}
+function drawSearch(){
+  const s=sections.search
+  if(!state.indexed)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Avval fayllar röyxati tuziladi"),"Foydalanuvçi papkangiz va boşqa içki disklar qaraladi. Röyxat faqat xotirada turadi, ilova yopilsa yöqoladi.",el("br"),el("button",{class:"go",onclick:()=>post("/index")},"Röyxatni tuziş")))]
+  queueMicrotask(()=>{fillSearch();document.getElementById("q")?.focus()})
+  let wait
+  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/index")},"Röyxatni yangilaş")),
+    el("div",{class:"asks"},el("input",{class:"find",id:"q",type:"search",maxlength:120,placeholder:"Nimani qidiramiz?","aria-label":"Qidiruv",value:asked,oninput:e=>{asked=e.target.value;clearTimeout(wait);wait=setTimeout(seek,180)}})),
+    el("div",{class:"asks",id:"heard"}),el("div",{class:"sheet",id:"found"}),foot("search")]
+}
+
 function drawAgents(){
   const s=sections.agents,button=name=>el("button",{class:name==="Qidiriş"?"go":"words",onclick:()=>post("/agents")},name)
   if(!state.agents)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Nusxalar hali qidirilmagan"),"Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.",el("br"),button("Qidiriş")))]
@@ -432,7 +473,7 @@ function draw(){
   let body
   if(busy)body=[drawBusy()]
   else{
-    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
+    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
     const o=said();if(o)body.splice(body.length>1?1:0,0,o)
   }
   document.getElementById("main").replaceChildren(...body.filter(Boolean));tickBusy()
@@ -446,6 +487,7 @@ async function refresh(){
   if(!busy&&state.mapped&&before?.mapped!==state.mapped)level=null
   draw()
   if(!busy&&view==="map"&&state.mapped&&!level)openMap(trail)
+  if(!busy&&view==="search"&&asked)seek()
 }
 const ev=new EventSource(link("/events"))
 ev.addEventListener("changed",refresh)
