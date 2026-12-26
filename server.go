@@ -69,6 +69,8 @@ type State struct {
 	// History is null until the disk has been read once.
 	History *core.History `json:"history"`
 	Watch   bool          `json:"watch"`
+	// Tray: the icon beside the clock is on.
+	Tray bool `json:"tray"`
 	// Cold is null until old projects have been looked for.
 	Cold []core.Cold `json:"cold"`
 	Ice  []core.Ice  `json:"ice"`
@@ -249,6 +251,9 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/watch":
 		ok = setWatch(ask.On) == nil
 		s.changed()
+	case "/tray":
+		ok = setTray(ask.On) == nil
+		s.changed()
 	case "/open":
 		ok = openTool(ask.What) == nil
 	case "/show":
@@ -268,7 +273,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *server) state() State {
 	basket, ice := core.Waiting(s.w), core.Frozen(s.w)
 	total, free := core.Space(s.w.Drive)
-	on := isWatching()
+	on, icon := isWatching(), hasTray()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var indexed *time.Time
@@ -280,7 +285,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed}
 }
 
 // run starts one thing in the background, unless another is still going.

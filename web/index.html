@@ -124,6 +124,7 @@ const shapes={
   copies:"M8 8h12v12H8zM16 8V4H4v12h4",
   basket:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   watch:"M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
+  slow:"M4 18a9 9 0 1 1 16 0M12 14l4-5",
   see:"M3 7h6l2 2h10v10H3zM3 7V5h6",
   go:"M9 5l7 7-7 7",
 }
@@ -245,7 +246,9 @@ function drawAll(){
       el("button",{class:"row large",onclick:()=>go("windows")},sign("windows"),el("div",{class:"t"},el("b",{},"Windowsning özi"),el("span",{},"Eski yangilaniş, Windows Savati va boşqa katta narsalar")),el("div",{class:"n"},w?size(w):""),sign("go")),
       el("div",{class:"group"},"Doim toza tursin"),
       el("label",{class:"row"},sign("watch"),el("div",{class:"t"},el("b",{},"Haftalik tekşiruv"),el("span",{},"Haftada bir tekşiradi, keraksiz fayl yiğilsa yoki disk tölsa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi")),
-        el("input",{type:"checkbox",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}}))),
+        el("input",{type:"checkbox",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}})),
+      el("label",{class:"row"},sign("slow"),el("div",{class:"t"},el("b",{},"Soat yonidagi belgi"),el("span",{},"Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab")),
+        el("input",{type:"checkbox",checked:state.tray,onchange:async e=>{e.target.disabled=true;await post("/tray",{on:e.target.checked})}}))),
     foot("all")]
 }
 

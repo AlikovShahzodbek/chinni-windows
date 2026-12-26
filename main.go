@@ -44,6 +44,10 @@ func main() {
 		tell("Çinni öz papkasini yarata olmadi: " + err.Error())
 		os.Exit(1)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "--tray" {
+		tray(w)
+		return
+	}
 	file := filepath.Join(w.Own(), "oyna.json")
 	quiet := os.Getenv("CHINNI_NO_WINDOW") != ""
 	if url := alreadyOpen(file); url != "" {
