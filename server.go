@@ -18,9 +18,6 @@ import (
 //go:embed web/index.html
 var page []byte
 
-//go:embed web/lagan.svg
-var plate []byte
-
 //go:embed web/belgi.png
 var icon []byte
 
@@ -154,8 +151,6 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/":
 			send("text/html; charset=utf-8", page)
-		case "/lagan.svg":
-			send("image/svg+xml", plate)
 		case "/belgi.png":
 			send("image/png", icon)
 		case "/state":
