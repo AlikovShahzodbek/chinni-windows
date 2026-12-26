@@ -23,7 +23,8 @@ function Call($path, $method = 'Get') {
   Invoke-RestMethod @a
 }
 function Wait-For($seconds, $what, [scriptblock]$done) {
-  for ($i = 0; $i -lt $seconds * 4; $i++) { try { if (& $done) { Write-Host "ok   $what"; return } } catch {}; Start-Sleep -Milliseconds 250 }
+  for ($i = 0; $i -lt $seconds * 4; $i++) { $why = $null; try { if (& $done) { Write-Host "ok   $what"; return } } catch { $why = $_ }; Start-Sleep -Milliseconds 250 }
+  Write-Host "     $why"; try { Write-Host "     $(Call '/state' | Select-Object version, looking, release, busy, outcome | ConvertTo-Json -Depth 4 -Compress)" } catch { Write-Host "     $_" }
   throw "XATO: $what"
 }
 function Copies { @(Get-CimInstance Win32_Process -Filter "Name='Chinni.exe' OR Name='Chinni.eski.exe'") }
@@ -35,6 +36,8 @@ Must ((Get-Item $app).VersionInfo.ProductVersion -like "$raqam*") 'fayl xossalar
 $sum = (Get-FileHash $app).Hash
 
 Publish $New ('0' * 64)
+# Çinni oçilganda bir marta söraydi, sayt ungaça javob berayotgan bölsin.
+Wait-For 30 'sinov sayti oçildi' { (Invoke-RestMethod "$env:CHINNI_RELEASES/latest/download/versiya.json").version -eq '99.0.0' }
 $p = Start-Process $app -PassThru
 Wait-For 20 'yangi versiya topildi' { (Call '/state').release.version -eq '99.0.0' }
 Start-Sleep 6; Add-Type -AssemblyName System.Windows.Forms, System.Drawing
