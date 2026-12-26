@@ -78,6 +78,7 @@ $text = 'salom dunyo ' * 400000; New-Item -ItemType Directory -Force "$old\src",
 [IO.File]::WriteAllBytes("$old\src\rasm.png", $bytes); (Get-Item "$old\package.json").IsReadOnly = $true
 function Sums { Get-ChildItem $old -Recurse -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Attributes)|$(if (-not $_.PSIsContainer) { "$($_.LastWriteTimeUtc.Ticks)|$((Get-FileHash $_.FullName).Hash)" })" } }
 Get-ChildItem $old -Recurse -Force -File | ForEach-Object { $ro = $_.IsReadOnly; $_.IsReadOnly = $false; $_.LastWriteTime = (Get-Date).AddDays(-100); $_.IsReadOnly = $ro }
+@(Get-Item $old) + @(Get-ChildItem $old -Recurse -Directory) | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-100) }
 $sums = Sums
 $s = Ask '/cold'
 Must ($s.cold.Count -eq 1 -and -not $s.cold[0].why -and $s.cold[0].path -eq $old) "eski loyiha topildi: $($s.cold.path) $($s.cold.why)"
