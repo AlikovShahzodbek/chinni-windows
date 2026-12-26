@@ -91,3 +91,42 @@ func TestCleaningTakesOnlyWhatWasAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUninstallingLeadsToTheLeftovers(t *testing.T) {
+	w := core.Sandbox(t.TempDir())
+	left := filepath.Join(w.Roaming, "Slack")
+	os.MkdirAll(left, 0o755)
+	list := []core.App{{ID: "men:s", Name: "Slack", Command: "nothing"}, {ID: "men:o", Name: "Other"}}
+	w.Installed = func() ([]core.App, bool) { return append([]core.App{}, list...), true }
+	s := newServer(w, "k", "h:1")
+	post := func(path, body string) {
+		if c := ask(s, http.MethodPost, path, "k", s.host, "", body); c != 200 {
+			t.Fatal(path, c)
+		}
+		idle(t, s)
+	}
+	post("/apps", "{}")
+	// An unknown program and one without a plain uninstaller: nothing is started, nothing is offered.
+	for _, id := range []string{"C:\\\\x.exe", "men:s"} {
+		post("/uninstall", `{"what":"`+id+`"}`)
+		if s.outcome.Count != 0 || len(s.outcome.Failed) != 1 || len(s.remains) != 0 || len(s.apps) != 2 {
+			t.Fatalf("%+v", s.outcome)
+		}
+	}
+	exe := filepath.Join(w.Home, "unins.exe")
+	if err := os.WriteFile(exe, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	list[0].Command = exe
+	post("/apps", "{}")
+	// Taken away by other means meanwhile: straight to the leftovers.
+	list = list[1:]
+	post("/uninstall", `{"what":"men:s"}`)
+	if s.outcome.Count != 1 || len(s.remains) != 1 || len(s.apps) != 1 {
+		t.Fatalf("%+v %+v", s.outcome, s.remains)
+	}
+	post("/clean", `{"ids":["`+strings.ReplaceAll(s.remains[0].ID, `\`, `\\`)+`"]}`)
+	if _, err := os.Stat(left); err == nil || len(s.remains) != 0 || len(core.Waiting(w)) != 1 {
+		t.Fatalf("%+v", s.outcome)
+	}
+}

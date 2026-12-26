@@ -64,6 +64,6 @@ func Hints(w Workspace, bin int64) []Hint {
 	}
 	add(Hint{ID: "docker", Name: "Docker diski", Note: "Işlatilmayotgan obraz va keşni Dockerning özi tozalaydi. Volume ichidagi maʼlumotga tegmaydi:", Size: docker, Command: "docker system prune"}, 1_000_000_000)
 	add(Hint{ID: "wsl", Name: "WSL (Linux) diski", Note: "Içida Linuxdagi fayllaringiz bor. Keraksizini Linux içidan öçiring", Size: disks}, 1_000_000_000)
-	add(Hint{ID: "apps", Name: "Örnatilgan dasturlar", Note: "Işlatmaydiganlarini hajmiga qarab tanlab, Windows orqali öçiring", Action: "apps", Label: inSettings}, 0)
+	add(Hint{ID: "apps", Name: "Microsoft Store ilovalari", Note: "“Dasturlar” bölimida körinmaydi. Işlatmaydiganlarini Windows sozlamalaridan öçiring", Action: "apps", Label: inSettings}, 0)
 	return out
 }

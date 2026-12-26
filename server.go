@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,7 @@ type Failure struct {
 // Outcome is what the last cleaning, putting back or erasing came to.
 type Outcome struct {
 	What   string    `json:"what"`
+	Name   string    `json:"name,omitempty"`
 	Count  int       `json:"count"`
 	Bytes  int64     `json:"bytes"`
 	Left   int       `json:"left"`
@@ -57,8 +59,13 @@ type State struct {
 	Mapped  *time.Time    `json:"mapped"`
 	// Copies is null until they have been looked for.
 	Copies []core.CopySet `json:"copies"`
-	Watch  bool           `json:"watch"`
-	Days   []core.Day     `json:"days"`
+	// Apps is null until the programs have been listed.
+	Apps []core.App `json:"apps"`
+	// Remains are what the program LeftBy left, waiting for the person to decide.
+	Remains []core.Item `json:"remains"`
+	LeftBy  string      `json:"leftBy"`
+	Watch   bool        `json:"watch"`
+	Days    []core.Day  `json:"days"`
 }
 
 type server struct {
@@ -74,6 +81,10 @@ type server struct {
 	tree    *core.Node
 	mapped  *time.Time
 	copies  []core.CopySet
+	apps    []core.App
+	remains []core.Item
+	leftBy  string
+	stopped bool
 	before  *core.Snapshot
 	days    []core.Day
 
@@ -162,6 +173,20 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.copies = found
 			s.mu.Unlock()
 		})
+	case "/apps":
+		ok = s.run("apps", s.listApps)
+	case "/uninstall":
+		ok = s.run("uninstall", func() { s.uninstall(ask.What) })
+	case "/stop":
+		// Only the waiting ends; the uninstaller is not touched.
+		s.mu.Lock()
+		s.stopped = true
+		s.mu.Unlock()
+	case "/keep":
+		s.mu.Lock()
+		s.remains, s.leftBy = nil, ""
+		s.mu.Unlock()
+		s.changed()
 	case "/tool":
 		ok = ask.What == "parts" && s.run("tool", func() { s.tool(ask.What) })
 	case "/restore":
@@ -198,7 +223,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Watch: on, Days: s.days}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, Watch: on, Days: s.days}
 }
 
 // run starts one thing in the background, unless another is still going.
@@ -268,7 +293,7 @@ func (s *server) clean(ids []string) {
 		want[id] = true
 	}
 	s.mu.Lock()
-	all := append([]core.Item{}, s.items...)
+	all := append(append([]core.Item{}, s.items...), s.remains...)
 	for _, c := range s.copies {
 		all = append(all, c.Files...)
 	}
@@ -308,7 +333,7 @@ func (s *server) clean(ids []string) {
 		}
 		return rest
 	}
-	s.items, s.outcome = left(s.items), &o
+	s.items, s.remains, s.outcome = left(s.items), left(s.remains), &o
 	if s.copies != nil {
 		sets := []core.CopySet{}
 		for _, c := range s.copies {
@@ -368,7 +393,7 @@ func (s *server) show(id string, names []string) bool {
 			path = filepath.Join(append([]string{s.w.Drive}, names...)...)
 		}
 	} else {
-		for _, it := range s.items {
+		for _, it := range append(append([]core.Item{}, s.items...), s.remains...) {
 			if it.ID == id {
 				path = it.Path
 			}
@@ -450,8 +475,8 @@ var known = map[string]string{
 	"windows/system32":                   "Windowsning özi, tegilmasin",
 	"windows/softwaredistribution":       "Windows yangilanişlari. Sozlamalardan tozalanadi",
 	"windows.old":                        "Yangilanişdan oldingi Windows. Sozlamalardan öçiriladi",
-	"program files":                      "Örnatilgan dasturlar. Sozlamalar orqali öçiring",
-	"program files (x86)":                "Örnatilgan dasturlar. Sozlamalar orqali öçiring",
+	"program files":                      "Örnatilgan dasturlar. “Dasturlar” bölimidan öçiring",
+	"program files (x86)":                "Örnatilgan dasturlar. “Dasturlar” bölimidan öçiring",
 	"programdata":                        "Dasturlarning umumiy maʼlumotlari",
 	"programdata/package cache":          "Örnatuvçilar, dasturni tuzatiş va öçirişga kerak",
 	"users":                              "Foydalanuvçilar papkalari",
@@ -479,6 +504,9 @@ func (s *server) explain(names []string) (note, section string) {
 	home := strings.TrimSuffix(s.w.Home, string(filepath.Separator)) + string(filepath.Separator)
 	if len(path) > len(home) && strings.EqualFold(path[:len(home)], home) {
 		note = known["~/"+strings.ToLower(filepath.ToSlash(path[len(home):]))]
+	}
+	if len(names) == 1 && strings.HasPrefix(strings.ToLower(names[0]), "program files") {
+		return note, core.Programs
 	}
 	if core.Same(path, s.w.Own()) {
 		return note, "basket"
@@ -566,7 +594,7 @@ func (s *server) waitUntilClosed() {
 	for {
 		time.Sleep(time.Second)
 		s.mu.Lock()
-		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies"
+		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "uninstall"
 		// The first window may be slow to come.
 		done := len(s.windows) == 0 && !moving && time.Since(s.seen) > 20*time.Second
 		s.mu.Unlock()
@@ -574,6 +602,88 @@ func (s *server) waitUntilClosed() {
 			return
 		}
 	}
+}
+
+func (s *server) listApps() {
+	list, err := core.Apps(s.w, func(p string, n int64) { s.at(p, n, false) })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil {
+		s.outcome = &Outcome{What: "apps", Failed: []Failure{{"Dasturlar", err.Error()}}}
+		return
+	}
+	if list == nil {
+		list = []core.App{}
+	}
+	s.apps = list
+}
+
+// uninstall starts the program's own uninstaller, waits until the program is no longer registered and then looks for what it left.
+func (s *server) uninstall(id string) {
+	var app *core.App
+	s.mu.Lock()
+	s.stopped, s.remains, s.leftBy = false, nil, ""
+	for i := range s.apps {
+		if s.apps[i].ID == id {
+			app = &s.apps[i]
+		}
+	}
+	s.mu.Unlock()
+	o := Outcome{What: "uninstall", Failed: []Failure{}}
+	defer func() {
+		s.mu.Lock()
+		s.outcome = &o
+		s.mu.Unlock()
+	}()
+	if app == nil {
+		o.Failed = append(o.Failed, Failure{"Dastur", core.ErrMissing.Error()})
+		return
+	}
+	a := *app
+	o.Name = a.Name
+	s.at(a.Name, 0, true)
+	fail := func(err error) { o.Failed = append(o.Failed, Failure{a.Name, err.Error()}) }
+	if open, _ := a.Open(s.w); open {
+		fail(core.ErrOpen)
+		return
+	}
+	file, args, ok := a.Uninstaller()
+	if !ok {
+		fail(errors.New("Öçirgiçi topilmadi, Windows sozlamalaridan öçiring"))
+		return
+	}
+	if !core.Gone(s.w, a) {
+		if err := runUninstaller(file, args, func() bool { return core.Gone(s.w, a) }, s.isStopped); err != nil {
+			fail(err)
+			return
+		}
+	}
+	if !core.Gone(s.w, a) {
+		fail(errors.New("Öçiriş oxiriga yetmadi, dastur joyida"))
+		return
+	}
+	left, err := core.Leftovers(s.w, a)
+	if err != nil {
+		fail(err)
+	}
+	o.Count = 1
+	s.mu.Lock()
+	rest := []core.App{}
+	for _, x := range s.apps {
+		if x.ID != a.ID {
+			rest = append(rest, x)
+		}
+	}
+	s.apps, s.remains, s.leftBy = rest, left, a.Name
+	o.Left = len(left)
+	s.mu.Unlock()
+}
+
+// isStopped: the person no longer wants to wait.
+func (s *server) isStopped() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stopped
 }
 
 // tool lets Windows clean its own things and tells how much came free.

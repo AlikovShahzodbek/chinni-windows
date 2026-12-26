@@ -266,6 +266,66 @@ type executeInfo struct {
 
 var errRefused = errors.New("Administrator ruxsati berilmadi")
 
+// execute starts a program and gives its process, zero when Windows does not hand one over.
+func execute(verb, file, args string, show int32) (windows.Handle, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	i := executeInfo{mask: 0x40 | 0x100, verb: text(verb), file: text(file), args: text(args), dir: text(filepath.Dir(file)), show: show}
+	i.size = uint32(unsafe.Sizeof(i))
+	if ok, _, err := shell32.NewProc("ShellExecuteExW").Call(uintptr(unsafe.Pointer(&i))); ok == 0 {
+		if errors.Is(err, windows.ERROR_CANCELLED) {
+			return 0, errRefused
+		}
+		return 0, errors.New("Işga tuşmadi")
+	}
+	return i.process, nil
+}
+
+// runUninstaller starts the uninstaller of a program with its own window and questions, and waits until gone says so or the person has had enough.
+// Many copy themselves aside and end at once, so the end of the process alone tells nothing.
+func runUninstaller(file, args string, gone, stopped func() bool) error {
+	if file == "msiexec.exe" {
+		dir, err := windows.GetSystemDirectory()
+		if err != nil {
+			return err
+		}
+		file = filepath.Join(dir, file)
+	}
+	p, err := execute("open", file, args, windows.SW_SHOWNORMAL)
+	if err != nil {
+		return err
+	}
+	if p != 0 {
+		defer windows.CloseHandle(p)
+	}
+	var ended time.Time
+	for !stopped() {
+		if gone() {
+			// It may still be deleting its files.
+			if p != 0 {
+				_, _ = windows.WaitForSingleObject(p, 20_000)
+			}
+			time.Sleep(2 * time.Second)
+			return nil
+		}
+		if ended.IsZero() {
+			if p == 0 {
+				ended = time.Now()
+			} else if r, err := windows.WaitForSingleObject(p, 0); err != nil || r == windows.WAIT_OBJECT_0 {
+				ended = time.Now()
+			}
+		} else {
+			var code uint32
+			failed := p != 0 && windows.GetExitCodeProcess(p, &code) == nil && code != 0
+			if (failed && time.Since(ended) > 3*time.Second) || time.Since(ended) > 10*time.Minute {
+				return nil
+			}
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return nil
+}
+
 // runTool starts one of the tools of Windows itself as administrator and waits for its end.
 // The app never becomes administrator: Windows asks about its own signed program.
 func runTool(what string) error {
@@ -276,26 +336,20 @@ func runTool(what string) error {
 	if err != nil {
 		return err
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	// Without /ResetBase, which would make every installed update permanent.
-	i := executeInfo{mask: 0x40 | 0x100, verb: text("runas"), file: text(filepath.Join(dir, "Dism.exe")), args: text("/Online /Cleanup-Image /StartComponentCleanup /NoRestart"), show: windows.SW_HIDE}
-	i.size = uint32(unsafe.Sizeof(i))
-	if ok, _, err := shell32.NewProc("ShellExecuteExW").Call(uintptr(unsafe.Pointer(&i))); ok == 0 {
-		if errors.Is(err, windows.ERROR_CANCELLED) {
-			return errRefused
-		}
+	process, err := execute("runas", filepath.Join(dir, "Dism.exe"), "/Online /Cleanup-Image /StartComponentCleanup /NoRestart", windows.SW_HIDE)
+	if err != nil {
+		return err
+	}
+	if process == 0 {
 		return errors.New("Windows vositasi oçilmadi")
 	}
-	if i.process == 0 {
-		return errors.New("Windows vositasi oçilmadi")
-	}
-	defer windows.CloseHandle(i.process)
-	if _, err := windows.WaitForSingleObject(i.process, windows.INFINITE); err != nil {
+	defer windows.CloseHandle(process)
+	if _, err := windows.WaitForSingleObject(process, windows.INFINITE); err != nil {
 		return err
 	}
 	var code uint32
-	if err := windows.GetExitCodeProcess(i.process, &code); err != nil {
+	if err := windows.GetExitCodeProcess(process, &code); err != nil {
 		return err
 	}
 	// 3010: done, the rest at the next start.

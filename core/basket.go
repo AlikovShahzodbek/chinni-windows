@@ -40,6 +40,15 @@ func Check(w Workspace, it Item, p Piece) error {
 			return ErrOutside
 		}
 		base = root
+	} else if it.place == left {
+		rest, err := w.without(*it.app)
+		if err != nil {
+			return err
+		}
+		var ok bool
+		if base, ok = w.leftBy(*it.app, rest, p.Path); !ok {
+			return ErrOutside
+		}
 	} else if it.place == Large {
 		names, ok := below(p.Path, w.Home)
 		if !ok {
@@ -189,6 +198,14 @@ func (w Workspace) find(id string) (string, error) {
 	return "", ErrMissing
 }
 
+// title is what the row is called in the basket, where the program is no longer beside it.
+func (it Item) title() string {
+	if it.app != nil {
+		return it.app.Name + " qoldiği"
+	}
+	return it.Name
+}
+
 // MoveAway puts a row into the basket. Pieces in use stay where they are; when all are, it is an error.
 func MoveAway(w Workspace, it Item) (Bundle, error) {
 	changing.Lock()
@@ -206,11 +223,18 @@ func MoveAway(w Workspace, it Item) (Bundle, error) {
 			return Bundle{}, ErrOpen
 		}
 	}
+	if it.place == left {
+		if open, known := it.app.Open(w); !known {
+			return Bundle{}, ErrUnknown
+		} else if open {
+			return Bundle{}, ErrOpen
+		}
+	}
 	raw := make([]byte, 12)
 	if _, err := rand.Read(raw); err != nil {
 		return Bundle{}, err
 	}
-	b := Bundle{ID: hex.EncodeToString(raw), Name: it.Name, When: time.Now(), Path: it.Path}
+	b := Bundle{ID: hex.EncodeToString(raw), Name: it.title(), When: time.Now(), Path: it.Path}
 	folder, err := w.folder(w.basketFor(it.Pieces[0].Path), b.ID)
 	if err != nil {
 		return Bundle{}, err
