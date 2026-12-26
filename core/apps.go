@@ -60,9 +60,8 @@ func Apps(w Workspace, progress Progress) ([]App, error) {
 		a.Shared = shared.MatchString(a.Name)
 		_, _, a.Removable = a.Uninstaller()
 		if a.Size == 0 && w.ownFolder(a.Folder) {
-			if m, err := MeasureTree(a.Folder); err == nil {
-				a.Size = m.Size
-			}
+			// Some have a hundred thousand files: read many folders at once, and show that it moves.
+			a.Size = Map(a.Folder, func(path string, _ int64) { progress(path, 0) }).Size
 		}
 		progress(a.Name, a.Size)
 	}
