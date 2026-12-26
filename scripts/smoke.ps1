@@ -70,6 +70,33 @@ $s = Ask '/copies'
 Must ($s.copies.Count -eq 1 -and $s.copies[0].files[0].path -eq "$other\Rasmlar\toy.jpg") 'bir xil fayllar topildi'
 $s = Ask '/clean' @{ ids = @($s.copies[0].files.id) }
 Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and @("$other\Rasmlar\toy.jpg", "$user\Downloads\toy (1).jpg" | Where-Object { Test-Path $_ }).Count -eq 1) 'oxirgi nusxa joyida qoldi'
+# Muzlatgich: siqiş, aslini öçiriş, qaytariş. Boşi va oxiri xeşlar bilan soliştiriladi.
+$old = "$other\ishlar\eski loyiha"
+Put "$old\bin\katta.dat" 120 100
+$text = 'salom dunyo ' * 400000; New-Item -ItemType Directory -Force "$old\src", "$old\böş" | Out-Null
+[IO.File]::WriteAllText("$old\src\Файл ğ.txt", $text); [IO.File]::WriteAllText("$old\package.json", '{}')
+[IO.File]::WriteAllBytes("$old\src\rasm.png", $bytes); (Get-Item "$old\package.json").IsReadOnly = $true
+function Sums { Get-ChildItem $old -Recurse -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Attributes)|$(if (-not $_.PSIsContainer) { "$($_.LastWriteTimeUtc.Ticks)|$((Get-FileHash $_.FullName).Hash)" })" } }
+Get-ChildItem $old -Recurse -Force -File | ForEach-Object { $ro = $_.IsReadOnly; $_.IsReadOnly = $false; $_.LastWriteTime = (Get-Date).AddDays(-100); $_.IsReadOnly = $ro }
+$sums = Sums
+$s = Ask '/cold'
+Must ($s.cold.Count -eq 1 -and -not $s.cold[0].why -and $s.cold[0].path -eq $old) "eski loyiha topildi: $($s.cold.path) $($s.cold.why)"
+$s = Ask '/freeze' @{ ids = @($s.cold[0].id) }
+Must ($s.outcome.count -eq 1 -and -not (Test-Path $old) -and $s.ice.Count -eq 1) "muzlatildi, $([int]($s.ice[0].size / 1MB)) MB dan $([int]($s.ice[0].packed / 1MB)) MB: $($s.outcome.failed.reason)"
+$zip = "$other\Chinni Muzlatgich\eski loyiha\loyiha.zip"
+Expand-Archive $zip "$root\qolda"
+Must ([IO.File]::ReadAllText("$root\qolda\eski loyiha\src\Файл ğ.txt") -eq $text) 'zip Windowsning öz vositasi bilan ham oçildi'
+Remove-Item "$root\qolda" -Recurse -Force
+$asl = @($s.basket | Where-Object ice)
+$good = [IO.File]::ReadAllBytes($zip); $bad = $good.Clone(); $bad[[int]($bad.Length / 2)] = $bad[[int]($bad.Length / 2)] -bxor 1; [IO.File]::WriteAllBytes($zip, $bad)
+$s = Ask '/erase' @{ ids = @($asl.id) }
+Must ($asl.Count -eq 1 -and $s.outcome.count -eq 0 -and @($s.basket | Where-Object ice).Count -eq 1) "zip buzilganda asli öçmadi: $($s.outcome.failed[0].reason)"
+[IO.File]::WriteAllBytes($zip, $good)
+$s = Ask '/erase' @{ ids = @($asl.id) }
+Must ($s.outcome.count -eq 1) 'zip butun bölgaç asli öçirildi'
+$s = Ask '/thaw' @{ ids = @($s.ice[0].id) }
+Must ($s.outcome.count -eq 1 -and $s.ice.Count -eq 0) "loyiha qaytdi: $($s.outcome.failed.reason)"
+Must (-not (Compare-Object $sums (Sums))) 'har bir fayl, sana va belgi avvalgidek'
 # Sinov dasturi: öçirgiçi faqat röyxatdagi öz yozuvini öçiradi.
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinniSinov'
 New-Item $reg -Force | Out-Null

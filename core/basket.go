@@ -40,6 +40,18 @@ func Check(w Workspace, it Item, p Piece) error {
 			return ErrOutside
 		}
 		base = root
+	} else if it.place == project {
+		root, ok := w.projectRoot(p.Path)
+		if !ok {
+			return ErrOutside
+		}
+		base = root
+	} else if it.place == spare {
+		root, ok := w.inFreezer(p.Path)
+		if !ok {
+			return ErrOutside
+		}
+		base = root
 	} else if it.place == left {
 		rest, err := w.without(*it.app)
 		if err != nil {
@@ -150,6 +162,8 @@ type Bundle struct {
 	Left int `json:"left"`
 	// Path is where most of it came from.
 	Path string `json:"path"`
+	// Ice is the zip with the same project: it has to be whole before this may be erased.
+	Ice string `json:"ice,omitempty"`
 }
 
 var bundleID = regexp.MustCompile(`^[0-9a-f]{24}$`)
@@ -234,7 +248,7 @@ func MoveAway(w Workspace, it Item) (Bundle, error) {
 	if _, err := rand.Read(raw); err != nil {
 		return Bundle{}, err
 	}
-	b := Bundle{ID: hex.EncodeToString(raw), Name: it.title(), When: time.Now(), Path: it.Path}
+	b := Bundle{ID: hex.EncodeToString(raw), Name: it.title(), When: time.Now(), Path: it.Path, Ice: it.ice}
 	folder, err := w.folder(w.basketFor(it.Pieces[0].Path), b.ID)
 	if err != nil {
 		return Bundle{}, err
@@ -269,7 +283,13 @@ func MoveAway(w Workspace, it Item) (Bundle, error) {
 		return Bundle{}, ErrSave
 	}
 	for _, m := range plan.Moves {
-		if err := move(m.From, filepath.Join(folder, m.To)); err != nil {
+		away := func() error { return move(m.From, filepath.Join(folder, m.To)) }
+		if it.place == project || it.place == spare {
+			err = patient(away)
+		} else {
+			err = away()
+		}
+		if err != nil {
 			last = ErrBusy
 			b.Left++
 			continue
@@ -285,6 +305,19 @@ func MoveAway(w Workspace, it Item) (Bundle, error) {
 	// If this fails the plan stands, and what did not move is left out when it is read.
 	_ = save(folder, b)
 	return b, nil
+}
+
+// release lets the original of a frozen project be erased like anything else, once the project is back and the zip is gone.
+func release(w Workspace, ice string) {
+	for _, b := range Waiting(w) {
+		if b.Ice == "" || !Same(b.Ice, ice) {
+			continue
+		}
+		if folder, err := w.find(b.ID); err == nil {
+			b.Ice = ""
+			_ = save(folder, b)
+		}
+	}
 }
 
 // Waiting lists what lies in the basket.
@@ -343,7 +376,9 @@ func PutBack(w Workspace, id string) error {
 	folder, _ := w.find(id)
 	for _, m := range b.Moves {
 		_, elsewhere := w.copyRoot(m.From)
-		if (!Inside(m.From, w.Home) && !elsewhere) || Inside(m.From, w.Own()) {
+		_, cold := w.projectRoot(m.From)
+		_, ice := w.inFreezer(m.From)
+		if (!Inside(m.From, w.Home) && !elsewhere && !cold && !ice) || Inside(m.From, w.Own()) {
 			return ErrOutside
 		}
 		if Exists(m.From) {
@@ -380,6 +415,18 @@ func Erase(w Workspace, id string, freed func(int64)) error {
 	b, err := load(w, id)
 	if err != nil {
 		return err
+	}
+	if b.Ice != "" {
+		for _, m := range b.Moves {
+			if err := mayErase(b.Ice, filepath.Join(folder, m.To)); err != nil {
+				return err
+			}
+		}
+		// From here on it is no longer whole. What cannot be erased now has to be erasable the next time.
+		b.Ice = ""
+		if err := save(folder, b); err != nil {
+			return ErrSave
+		}
 	}
 	ok := true
 	for _, m := range b.Moves {

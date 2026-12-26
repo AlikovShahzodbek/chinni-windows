@@ -28,6 +28,8 @@ type Busy struct {
 	What  string `json:"what"`
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
+	// Of is how many there will be, where that is known.
+	Of int64 `json:"of,omitempty"`
 }
 
 type Failure struct {
@@ -67,7 +69,10 @@ type State struct {
 	// History is null until the disk has been read once.
 	History *core.History `json:"history"`
 	Watch   bool          `json:"watch"`
-	Days    []core.Day    `json:"days"`
+	// Cold is null until old projects have been looked for.
+	Cold []core.Cold `json:"cold"`
+	Ice  []core.Ice  `json:"ice"`
+	Days []core.Day  `json:"days"`
 }
 
 type server struct {
@@ -90,6 +95,7 @@ type server struct {
 	history *core.History
 	before  *core.Snapshot
 	days    []core.Day
+	cold    []core.Cold
 
 	windows map[chan struct{}]bool
 	seen    time.Time
@@ -97,6 +103,7 @@ type server struct {
 
 func newServer(w core.Workspace, key, host string) *server {
 	s := &server{w: w, key: key, host: host, windows: map[chan struct{}]bool{}, seen: time.Now().Add(70 * time.Second)}
+	core.Tidy(w)
 	m := core.Remember(w)
 	_, free := core.Space(w.Drive)
 	m.Note(time.Now(), free)
@@ -191,6 +198,18 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.remains, s.leftBy = nil, ""
 		s.mu.Unlock()
 		s.changed()
+	case "/cold":
+		ok = s.run("cold", func() {
+			found := core.Projects(s.w, func(p string, n int64) { s.at(p, n, false) })
+			s.mu.Lock()
+			s.cold = found
+			s.mu.Unlock()
+		})
+	case "/freeze":
+		ok = s.run("freeze", func() { s.freeze(ask.IDs) })
+	case "/thaw", "/retire":
+		what := r.URL.Path[1:]
+		ok = s.run(what, func() { s.thaw(what, ask.IDs) })
 	case "/tool":
 		ok = ask.What == "parts" && s.run("tool", func() { s.tool(ask.What) })
 	case "/restore":
@@ -217,7 +236,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) state() State {
-	basket := core.Waiting(s.w)
+	basket, ice := core.Waiting(s.w), core.Frozen(s.w)
 	total, free := core.Space(s.w.Drive)
 	on := isWatching()
 	s.mu.Lock()
@@ -227,7 +246,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Days: s.days}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Days: s.days, Cold: s.cold, Ice: ice}
 }
 
 // run starts one thing in the background, unless another is still going.
@@ -394,10 +413,107 @@ func (s *server) each(what string, ids []string, do func(core.Bundle) error) {
 	s.mu.Unlock()
 }
 
+func (s *server) aim(of int64) {
+	s.mu.Lock()
+	if s.busy != nil {
+		b := *s.busy
+		b.Of = of
+		s.busy = &b
+	}
+	s.mu.Unlock()
+}
+
+// freeze packs the chosen projects one after another. A project that fails stays as it was.
+func (s *server) freeze(ids []string) {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	s.mu.Lock()
+	all := s.cold
+	s.mu.Unlock()
+	o := Outcome{What: "freeze", Failed: []Failure{}}
+	rest, work := []core.Cold{}, int64(0)
+	for _, c := range all {
+		if want[c.ID] {
+			work += 2 * c.Size
+		}
+	}
+	s.aim(work)
+	for _, c := range all {
+		if want[c.ID] {
+			b, ice, err := core.Freeze(s.w, c, func(p string, n int64) { s.at(p, n, false) })
+			if err == nil {
+				o.Count++
+				o.Bytes += max(0, b.Size-ice.Packed)
+				continue
+			}
+			o.Failed = append(o.Failed, Failure{c.Name, err.Error()})
+		}
+		rest = append(rest, c)
+	}
+	s.mu.Lock()
+	s.cold, s.outcome = rest, &o
+	s.mu.Unlock()
+}
+
+// thaw puts frozen projects back, or takes away the zips of those that are back already.
+func (s *server) thaw(what string, ids []string) {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	o := Outcome{What: what, Failed: []Failure{}}
+	var chosen []core.Ice
+	work := int64(0)
+	for _, i := range core.Frozen(s.w) {
+		if want[i.ID] {
+			chosen = append(chosen, i)
+			work += i.Size
+		}
+	}
+	if what == "thaw" {
+		work *= 3
+	}
+	s.aim(work)
+	for _, i := range chosen {
+		note := func(p string, n int64) { s.at(p, n, false) }
+		var err error
+		at := i.From
+		if what == "thaw" {
+			at, err = core.Thaw(s.w, i, note)
+		} else {
+			_, err = core.Retire(s.w, i, note)
+		}
+		if err != nil {
+			o.Failed = append(o.Failed, Failure{i.Name, err.Error()})
+			continue
+		}
+		o.Name = at
+		o.Count++
+		o.Bytes += i.Size
+	}
+	s.mu.Lock()
+	s.outcome = &o
+	s.mu.Unlock()
+}
+
 // show opens Explorer on something the app itself has listed, never on a path that came from the window.
 func (s *server) show(id string, names []string) bool {
 	path := ""
+	if strings.HasPrefix(id, "ice:") {
+		for _, i := range core.Frozen(s.w) {
+			if i.ID == id {
+				path = i.File()
+			}
+		}
+	}
 	s.mu.Lock()
+	for _, c := range s.cold {
+		if c.ID == id {
+			path = c.Path
+		}
+	}
 	if id == "map" {
 		if s.tree != nil && s.tree.At(names) != nil {
 			path = filepath.Join(append([]string{s.w.Drive}, names...)...)
@@ -505,6 +621,7 @@ var known = map[string]string{
 	"~/appdata/local/android":            "Android SDK",
 	"~/.gradle":                          "Android va Java loyihalarining keşi",
 	"~/.android":                         "Android emulyatorlari",
+	"~/chinni muzlatgich":                "Siqib qöyilgan loyihalaringiz, “Muzlatgich” bölimidan qaytariladi",
 	"~/downloads":                        "Yuklab olingan fayllaringiz",
 }
 
@@ -604,7 +721,7 @@ func (s *server) waitUntilClosed() {
 	for {
 		time.Sleep(time.Second)
 		s.mu.Lock()
-		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "uninstall"
+		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "cold" && s.busy.What != "uninstall"
 		// The first window may be slow to come.
 		done := len(s.windows) == 0 && !moving && time.Since(s.seen) > 20*time.Second
 		s.mu.Unlock()
