@@ -50,6 +50,8 @@ type Item struct {
 	app *App
 	// ice is the zip that holds the same project.
 	ice string
+	// git is the .git of the project that a copy belongs to, found is what was told about the copy.
+	git, found string
 }
 
 // Progress is told what is being read. It is called from several goroutines.

@@ -46,6 +46,12 @@ func Check(w Workspace, it Item, p Piece) error {
 			return ErrOutside
 		}
 		base = root
+	} else if it.place == Agents {
+		root, _, ok := w.agentCopy(p.Path)
+		if !ok {
+			return ErrOutside
+		}
+		base = root
 	} else if it.place == spare {
 		root, ok := w.inFreezer(p.Path)
 		if !ok {
@@ -111,6 +117,9 @@ func confirm(w Workspace, it Item, p Piece) error {
 	if it.place == Large {
 		return unchanged(p)
 	}
+	if it.place == Agents {
+		return confirmAgent(it, p)
+	}
 	if it.place == Copy {
 		if err := unchanged(p); err != nil {
 			return err
@@ -164,6 +173,8 @@ type Bundle struct {
 	Path string `json:"path"`
 	// Ice is the zip with the same project: it has to be whole before this may be erased.
 	Ice string `json:"ice,omitempty"`
+	// Git is the project that still remembers this copy of an agent.
+	Git string `json:"git,omitempty"`
 }
 
 var bundleID = regexp.MustCompile(`^[0-9a-f]{24}$`)
@@ -248,7 +259,7 @@ func MoveAway(w Workspace, it Item) (Bundle, error) {
 	if _, err := rand.Read(raw); err != nil {
 		return Bundle{}, err
 	}
-	b := Bundle{ID: hex.EncodeToString(raw), Name: it.title(), When: time.Now(), Path: it.Path, Ice: it.ice}
+	b := Bundle{ID: hex.EncodeToString(raw), Name: it.title(), When: time.Now(), Path: it.Path, Ice: it.ice, Git: it.git}
 	folder, err := w.folder(w.basketFor(it.Pieces[0].Path), b.ID)
 	if err != nil {
 		return Bundle{}, err
@@ -378,7 +389,8 @@ func PutBack(w Workspace, id string) error {
 		_, elsewhere := w.copyRoot(m.From)
 		_, cold := w.projectRoot(m.From)
 		_, ice := w.inFreezer(m.From)
-		if (!Inside(m.From, w.Home) && !elsewhere && !cold && !ice) || Inside(m.From, w.Own()) {
+		_, _, agent := w.agentCopy(m.From)
+		if (!Inside(m.From, w.Home) && !elsewhere && !cold && !ice && !agent) || Inside(m.From, w.Own()) {
 			return ErrOutside
 		}
 		if Exists(m.From) {
@@ -440,6 +452,11 @@ func Erase(w Workspace, id string, freed func(int64)) error {
 	}
 	os.Remove(filepath.Join(folder, "info.json"))
 	os.Remove(folder)
+	if b.Git != "" {
+		for _, m := range b.Moves {
+			forget(b.Git, m.From)
+		}
+	}
 	return nil
 }
 

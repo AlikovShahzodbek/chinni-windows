@@ -114,6 +114,7 @@ const shapes={
   large:"M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   dev:"M14 6l4-3 3 3-3 4M16 8L5 19a1.8 1.8 0 0 1-2.500-2.500L13.500 5.500",
   map:"M12 3v9h9M12 3a9 9 0 1 0 9 9",
+  agents:"M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 9v6M17 9c0 4-10 2-10 6",
   freezer:"M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500",
   windows:"M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
   apps:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6",
@@ -141,6 +142,7 @@ const sections={
   junk:{name:"Keraksiz fayllar",about:"Yiğilib qolgan vaqtinça fayllar. Ilovalar ularni özi qayta yaratadi, oçiq turganlarinikiga tegilmaydi."},
   large:{name:"Katta fayllar",about:"100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar. Heç biri oldindan belgilanmaydi, özingiz tanlaysiz."},
   dev:{name:"Dasturçi axlati",about:"Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar."},
+  agents:{name:"AI nusxalari",about:"Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Saqlanmagan işi borlari körsatiladi, lekin tegilmaydi."},
   apps:{name:"Dasturlar",about:"Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi."},
   copies:{name:"Bir xil fayllar",about:"Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi."},
   map:{name:"Disk xaritasi",about:"Joyni nima egallaganini körsatadi, heç narsani öçirmaydi. Papkani bosib, içiga kiring."},
@@ -157,10 +159,10 @@ async function post(p,body={}){
   return r.ok&&(await r.json()).ok
 }
 const ticked=it=>ticks.has(it.id)?ticks.get(it.id):it.ticked
-const of=s=>state.items.filter(i=>i.section===s)
+const of=s=>s==="agents"?state.agents||[]:state.items.filter(i=>i.section===s)
 // What comes free when one of each set stays.
 const extra=()=>(state.copies||[]).reduce((n,c)=>n+c.size*(c.files.length-1),0)
-const chosen=s=>s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
+const chosen=s=>s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
 
 function confirmed(title,text,yes){
   const d=document.getElementById("ask");d.querySelector("h3").textContent=title;d.querySelector("p").textContent=text
@@ -177,7 +179,7 @@ function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},"Çinni"),
-    row("all"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),
+    row("all"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
       el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
@@ -186,7 +188,7 @@ function drawNav(){
 const plate=()=>el("img",{src:link("/lagan.svg"),alt:""})
 function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))),plate())}
 
-const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
+const doing={scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
   const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"
   return el("div",{class:"start on"},plate(),el("h2",{id:"b-n"}),busy.what==="uninstall"?null:el("p",{},doing[busy.what]+(heavy?". Oynani yopmang":slow?". Bu uzoq ketişi mumkin, kompyuterni öçirmang":"")),el("p",{class:"path",id:"b-p"}),
@@ -332,6 +334,12 @@ function drawCopies(){
   return[head(s.name,s.about,el("br"),sets.length?[mark("Ortiqçalarini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/copies")},"Qayta qidiriş")),sheet,foot("copies")]
 }
 
+function drawAgents(){
+  const s=sections.agents,button=name=>el("button",{class:name==="Qidiriş"?"go":"words",onclick:()=>post("/agents")},name)
+  if(!state.agents)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Nusxalar hali qidirilmagan"),"Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.",el("br"),button("Qidiriş")))]
+  const body=drawSection("agents");body[0]=head(s.name,s.about+" ",button("Qayta qidiriş"));return body
+}
+
 function drawFreezer(){
   const s=sections.freezer,cold=state.cold,ice=state.ice||[],sheet=el("div",{class:"sheet"})
   const see=i=>el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))
@@ -424,7 +432,7 @@ function draw(){
   let body
   if(busy)body=[drawBusy()]
   else{
-    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
+    body=view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?drawAll():view==="windows"?drawWindows():drawSection(view)
     const o=said();if(o)body.splice(body.length>1?1:0,0,o)
   }
   document.getElementById("main").replaceChildren(...body.filter(Boolean));tickBusy()
