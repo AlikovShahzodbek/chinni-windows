@@ -355,6 +355,20 @@ func Waiting(w Workspace) []Bundle {
 	return out
 }
 
+// LaterFor is how long the reminder stays silent once it has been put off.
+const LaterFor = 7 * day
+
+// Overdue picks what has lain in the basket for more than 30 days. Nothing is erased for that alone.
+func Overdue(basket []Bundle, now time.Time) []Bundle {
+	out := []Bundle{}
+	for _, b := range basket {
+		if !b.When.IsZero() && now.Sub(b.When) > 30*day {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 func load(w Workspace, id string) (Bundle, error) {
 	folder, err := w.find(id)
 	if err != nil {

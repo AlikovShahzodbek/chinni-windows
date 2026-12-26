@@ -22,6 +22,13 @@ jobs:
       - run: go test -v ./...
       - run: scripts/build.sh
         shell: bash
+      # Yangilanişni sinaş uçun: şu kodning özi, faqat versiyasi katta, va işga tuşmaydigan soxta nusxa.
+      - run: |
+          go build -buildvcs=false -ldflags "-s -w -H windowsgui -X main.built=99.0.0" -o sinov/yangi.exe .
+          go build -buildvcs=false -ldflags "-s -w" -o sinov/buzuq.exe ./testdata/buzuq
+        shell: bash
+      - run: scripts/yangilanish.ps1 -Exe "$PWD\dist\Chinni.exe" -New "$PWD\sinov\yangi.exe" -Bad "$PWD\sinov\buzuq.exe" -Out "$PWD\rasm"
+        shell: pwsh
       - run: scripts/smoke.ps1 -Exe "$PWD\dist\Chinni.exe" -Out "$PWD\rasm"
         shell: pwsh
       - uses: actions/upload-artifact@v4
@@ -31,3 +38,28 @@ jobs:
           path: |
             dist/Chinni.exe
             rasm
+
+  # versiya.json dagi raqam kötarilib main ga tuşsa, sinovdan ötgan ayni şu fayl çiqariladi. Ilovalar şu yerdan yangilanadi.
+  chiqarish:
+    needs: sinov
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chinni
+          path: tayyor
+      - run: |
+          v=$(jq -r .version versiya.json)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v allaqaçon çiqqan"; exit 0; fi
+          cp tayyor/dist/Chinni.exe Chinni.exe
+          jq --argjson size "$(stat -c %s Chinni.exe)" --arg sha256 "$(sha256sum Chinni.exe | cut -d' ' -f1)" '. + {size: $size, sha256: $sha256}' versiya.json > e.json
+          mkdir chiqish && mv e.json chiqish/versiya.json && mv Chinni.exe chiqish/
+          jq -r '.news[] | "- " + .' versiya.json > yangilik.md
+          gh release create "v$v" chiqish/Chinni.exe chiqish/versiya.json --target "$GITHUB_SHA" --title "Çinni $v" --notes-file yangilik.md --latest

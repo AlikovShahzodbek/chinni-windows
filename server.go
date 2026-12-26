@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -49,6 +50,8 @@ type Outcome struct {
 	Before int64 `json:"before,omitempty"`
 	After  int64 `json:"after,omitempty"`
 	Freed  int64 `json:"freed,omitempty"`
+	// News is what the version that has just been put in brings.
+	News []string `json:"news,omitempty"`
 }
 
 type State struct {
@@ -87,6 +90,13 @@ type State struct {
 	// Indexed is null until the files have been listed for the search.
 	Indexed *time.Time `json:"indexed"`
 	Days    []core.Day `json:"days"`
+	// Overdue are the ids of what has lain in the basket for more than 30 days, Remind tells whether to speak of it now.
+	Overdue []string `json:"overdue"`
+	Remind  bool     `json:"remind"`
+	// Updates: new versions are looked for. Looking: now, done or failed. Release is null when there is none newer.
+	Updates bool     `json:"updates"`
+	Looking string   `json:"looking"`
+	Release *Release `json:"release"`
 }
 
 type server struct {
@@ -114,12 +124,22 @@ type server struct {
 	agents  []core.Item
 	index   *core.Index
 
+	// source is where new versions come from, exe the program itself.
+	source, exe string
+	looking     string
+	release     *Release
+	// moved: the new version is open and this one has to go.
+	moved bool
+	// next is the process of the new version.
+	next *os.Process
+
 	windows map[chan struct{}]bool
 	seen    time.Time
 }
 
 func newServer(w core.Workspace, key, host string) *server {
-	s := &server{w: w, key: key, host: host, windows: map[chan struct{}]bool{}, seen: time.Now().Add(70 * time.Second)}
+	s := &server{w: w, key: key, host: host, windows: map[chan struct{}]bool{}, seen: time.Now().Add(70 * time.Second), source: source()}
+	s.exe, _ = os.Executable()
 	core.Tidy(w)
 	m := core.Remember(w)
 	_, free := core.Space(w.Drive)
@@ -129,6 +149,8 @@ func newServer(w core.Workspace, key, host string) *server {
 	s.history = core.OpenDiary(w).History(m.Days, time.Now())
 	return s
 }
+
+func (s *server) url() string { return "http://" + s.host + "/?k=" + s.key }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
@@ -261,6 +283,26 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/tray":
 		ok = setTray(ask.On) == nil
 		s.changed()
+	case "/updates":
+		m := core.Remember(s.w)
+		m.NoUpdates = !ask.On
+		ok = m.Save(s.w) == nil
+		s.mu.Lock()
+		s.looking, s.release = "", nil
+		s.mu.Unlock()
+		s.changed()
+		if ok && ask.On {
+			go s.look()
+		}
+	case "/look":
+		go s.look()
+	case "/update":
+		ok = s.run("update", s.update)
+	case "/later":
+		m := core.Remember(s.w)
+		m.Later = time.Now()
+		ok = m.Save(s.w) == nil
+		s.changed()
 	case "/open":
 		ok = openTool(ask.What) == nil
 	case "/show":
@@ -281,6 +323,10 @@ func (s *server) state() State {
 	basket, ice := core.Waiting(s.w), core.Frozen(s.w)
 	total, free := core.Space(s.w.Drive)
 	on, icon, where := isWatching(), hasTray(), trayAt()
+	m, now, overdue := core.Remember(s.w), time.Now(), []string{}
+	for _, b := range core.Overdue(basket, now) {
+		overdue = append(overdue, b.ID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var indexed *time.Time
@@ -292,7 +338,8 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed}
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed,
+		Overdue: overdue, Remind: len(overdue) > 0 && now.Sub(m.Later) >= core.LaterFor, Updates: !m.NoUpdates, Looking: s.looking, Release: s.release}
 }
 
 // run starts one thing in the background, unless another is still going.
@@ -789,6 +836,13 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-c:
+			s.mu.Lock()
+			moved := s.moved
+			s.mu.Unlock()
+			if moved {
+				put("moved", 0)
+				return
+			}
 			if !put("changed", 0) {
 				return
 			}
@@ -816,6 +870,12 @@ func (s *server) waitUntilClosed() {
 	for {
 		time.Sleep(time.Second)
 		s.mu.Lock()
+		if s.moved {
+			s.mu.Unlock()
+			// The window still has to hear of it.
+			time.Sleep(2 * time.Second)
+			return
+		}
 		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "cold" && s.busy.What != "agents" && s.busy.What != "index" && s.busy.What != "uninstall"
 		// The first window may be slow to come.
 		done := len(s.windows) == 0 && !moving && time.Since(s.seen) > 20*time.Second

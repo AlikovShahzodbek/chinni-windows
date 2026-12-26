@@ -148,6 +148,17 @@ func keepTray() {
 	}
 }
 
+// renewTray lets the version that has just been put in take over the icon.
+func renewTray() {
+	h := findPanel()
+	if h == 0 {
+		return
+	}
+	user32.NewProc("PostMessageW").Call(h, wmClose, 0, 0)
+	within(3*time.Second, func() bool { return findPanel() == 0 })
+	keepTray()
+}
+
 // iconStands asks Windows itself whether it has the icon, beside the clock or under the arrow.
 func iconStands() bool {
 	h := findPanel()

@@ -15,8 +15,6 @@ import (
 	"chinni/core"
 )
 
-var version = "0.1.0"
-
 func workspace() (core.Workspace, error) {
 	if root := os.Getenv("CHINNI_SANDBOX"); root != "" {
 		root, err := filepath.Abs(root)
@@ -30,13 +28,50 @@ type address struct {
 	URL string `json:"url"`
 }
 
+func lastAddress(file string) string {
+	data, err := os.ReadFile(file)
+	var a address
+	if err != nil || json.Unmarshal(data, &a) != nil {
+		return ""
+	}
+	return a.URL
+}
+
+func writeAddress(file, url string) {
+	if data, err := json.Marshal(address{url}); err == nil {
+		_ = os.WriteFile(file, data, 0o600)
+	}
+}
+
+// answer gives the version of the copy that is open at an address, or nothing.
+func answer(url string) string {
+	c := http.Client{Timeout: time.Second}
+	r, err := c.Get(url)
+	if err != nil {
+		return ""
+	}
+	r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		return ""
+	}
+	return r.Header.Get("X-Chinni")
+}
+
 func main() {
+	word := ""
+	if len(os.Args) > 1 {
+		word = os.Args[1]
+	}
+	if word == "--version" {
+		fmt.Println(version)
+		return
+	}
 	w, err := workspace()
 	if err != nil {
 		tell("Çinni oçilmadi: " + err.Error())
 		os.Exit(1)
 	}
-	if len(os.Args) > 1 && os.Args[1] == "--watch" {
+	if word == "--watch" {
 		watch(w)
 		return
 	}
@@ -44,15 +79,20 @@ func main() {
 		tell("Çinni öz papkasini yarata olmadi: " + err.Error())
 		os.Exit(1)
 	}
-	if len(os.Args) > 1 && os.Args[1] == "--tray" {
+	if word == "--tray" {
 		tray(w, len(os.Args) > 2 && os.Args[2] == "--new")
 		return
 	}
 	file := filepath.Join(w.Own(), "oyna.json")
 	quiet := os.Getenv("CHINNI_NO_WINDOW") != ""
-	if url := alreadyOpen(file); url != "" {
+	page := ""
+	if word == "--basket" {
+		page = "#basket"
+	}
+	// After a renewal the old version is still open, waiting for this one to answer.
+	if url := lastAddress(file); word != "--updated" && url != "" && answer(url) != "" {
 		if !quiet {
-			openWindow(w, url)
+			openWindow(w, url+page)
 		}
 		return
 	}
@@ -66,43 +106,35 @@ func main() {
 		os.Exit(1)
 	}
 	s := newServer(w, hex.EncodeToString(raw), l.Addr().String())
-	url := "http://" + s.host + "/?k=" + s.key
-	if data, err := json.Marshal(address{url}); err == nil {
-		_ = os.WriteFile(file, data, 0o600)
+	if word == "--updated" {
+		s.outcome = &Outcome{What: "updated", Name: version, Count: 1, Failed: []Failure{}, News: own.News}
 	}
+	url := s.url()
+	writeAddress(file, url)
 	// Opened from the message: the list is what the person came for.
-	if len(os.Args) > 1 && os.Args[1] == "--check" {
+	if word == "--check" {
 		s.run("scan", s.scan)
 	}
 	go func() { _ = http.Serve(l, s) }()
+	if !core.Remember(w).NoUpdates {
+		go s.look()
+	}
+	if s.exe != "" {
+		go sweep(s.exe)
+	}
 	keepTray()
 	if quiet {
 		fmt.Println(url)
-	} else if err := openWindow(w, url); err != nil {
+	} else if err := openWindow(w, url+page); err != nil {
 		tell("Oynani oçib bölmadi: " + err.Error())
 		os.Remove(file)
 		os.Exit(1)
 	}
 	s.waitUntilClosed()
-	os.Remove(file)
-}
-
-func alreadyOpen(file string) string {
-	data, err := os.ReadFile(file)
-	var a address
-	if err != nil || json.Unmarshal(data, &a) != nil || a.URL == "" {
-		return ""
+	// It may already hold the address of the version that has taken over.
+	if lastAddress(file) == url {
+		os.Remove(file)
 	}
-	c := http.Client{Timeout: time.Second}
-	r, err := c.Get(a.URL)
-	if err != nil {
-		return ""
-	}
-	r.Body.Close()
-	if r.StatusCode != http.StatusOK || r.Header.Get("X-Chinni") == "" {
-		return ""
-	}
-	return a.URL
 }
 
 // watch looks once and closes. It only ever tells; nothing is moved from here.
@@ -122,6 +154,7 @@ func watch(w core.Workspace) {
 	fill := core.Forecast(m.Days, now)
 	soon := fill.Known && fill.Days >= 0 && fill.Days <= 14 && now.Sub(m.Notified) >= 7*24*time.Hour
 	if !weekly && !soon && !core.ShouldTell(total, free, 1<<62, m.Notified, now) {
+		remind(w, now)
 		return
 	}
 	safe := int64(0)
@@ -137,6 +170,7 @@ func watch(w core.Workspace) {
 	}
 	if tellNow := trial || full || soon || (weekly && safe >= core.WorthCleaning); !tellNow {
 		_ = m.Save(w)
+		remind(w, now)
 		return
 	}
 	m.Notified = now
@@ -159,6 +193,36 @@ func watch(w core.Workspace) {
 	if pressed {
 		if exe, err := os.Executable(); err == nil {
 			start(exe, "--check")
+		}
+	}
+}
+
+// remind speaks of what has lain long in the basket, or else of a new version. Only when the disk itself gave no reason to.
+func remind(w core.Workspace, now time.Time) {
+	m, args := core.Remember(w), []string{}
+	title, text := "", ""
+	if old := core.Overdue(core.Waiting(w), now); len(old) > 0 && now.Sub(m.Reminded) >= 7*24*time.Hour && now.Sub(m.Later) >= core.LaterFor {
+		bytes := int64(0)
+		for _, b := range old {
+			bytes += b.Size
+		}
+		m.Reminded = now
+		title, text, args = "Savatda joy band turibdi", fmt.Sprintf("%s Savatda 30 kundan beri yotibdi. Öçirişni tasdiqlaş uçun bosing.", size(bytes)), []string{"--basket"}
+	} else if at := source(); at != "" && !m.NoUpdates {
+		r, err := latest(at)
+		if err != nil || !newer(r.Version, version) || m.Told == r.Version {
+			return
+		}
+		m.Told = r.Version
+		title, text = "Çinnining yangi versiyasi çiqdi", fmt.Sprintf("%s tayyor. Çinnini oçib, “Yangilaş”ni bosing.", r.Version)
+	}
+	if title == "" {
+		return
+	}
+	_ = m.Save(w)
+	if pressed, _ := notify(title, text); pressed {
+		if exe, err := os.Executable(); err == nil {
+			start(exe, args...)
 		}
 	}
 }
