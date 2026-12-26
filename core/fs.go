@@ -24,7 +24,7 @@ type Entry struct {
 	Created time.Time
 	// Length is how much there is to read. Size may be less, when Windows keeps the file packed.
 	Length int64
-	// Attr is what of the marks of Windows is to be given back: read-only and hidden.
+	// Attr is what of the marks of Windows is to be given back: read-only, hidden and archive.
 	Attr uint32
 	// Sealed: encrypted by Windows for one person.
 	Sealed bool

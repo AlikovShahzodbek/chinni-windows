@@ -97,7 +97,8 @@ $s = Ask '/erase' @{ ids = @($asl.id) }
 Must ($s.outcome.count -eq 1) 'zip butun bölgaç asli öçirildi'
 $s = Ask '/thaw' @{ ids = @($s.ice[0].id) }
 Must ($s.outcome.count -eq 1 -and $s.ice.Count -eq 0) "loyiha qaytdi: $($s.outcome.failed.reason)"
-Must (-not (Compare-Object $sums (Sums))) 'har bir fayl, sana va belgi avvalgidek'
+$farq = Compare-Object $sums (Sums); $farq | ForEach-Object { Write-Host "     $($_.SideIndicator) $($_.InputObject)" }
+Must (-not $farq) 'har bir fayl, sana va belgi avvalgidek'
 # Sinov dasturi: öçirgiçi faqat röyxatdagi öz yozuvini öçiradi.
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinniSinov'
 New-Item $reg -Force | Out-Null

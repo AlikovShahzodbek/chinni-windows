@@ -43,7 +43,7 @@ func entry(folder string, d *windows.Win32finddata) Entry {
 		Accessed: time.Unix(0, d.LastAccessTime.Nanoseconds()),
 		Created:  time.Unix(0, d.CreationTime.Nanoseconds()),
 		Length:   int64(d.FileSizeHigh)<<32 | int64(d.FileSizeLow),
-		Attr:     a & (windows.FILE_ATTRIBUTE_READONLY | windows.FILE_ATTRIBUTE_HIDDEN),
+		Attr:     a & marks,
 		Sealed:   a&windows.FILE_ATTRIBUTE_ENCRYPTED != 0,
 	}
 	if a&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
@@ -137,6 +137,9 @@ func move(from, to string) error {
 	return windows.MoveFileEx(a, b, 0)
 }
 
+// marks are those a person or a backup program can set.
+const marks = windows.FILE_ATTRIBUTE_READONLY | windows.FILE_ATTRIBUTE_HIDDEN | windows.FILE_ATTRIBUTE_ARCHIVE
+
 // dress gives a thawed file or folder its times and marks.
 func dress(path string, f Fact) error {
 	p, err := windows.UTF16PtrFromString(long(path))
@@ -150,10 +153,14 @@ func dress(path string, f Fact) error {
 	created, modified := windows.NsecToFiletime(f.Created), windows.NsecToFiletime(f.Modified)
 	err = windows.SetFileTime(h, &created, nil, &modified)
 	windows.CloseHandle(h)
-	if err == nil && f.Attr != 0 {
-		err = windows.SetFileAttributes(p, f.Attr)
+	now, e := windows.GetFileAttributes(p)
+	if e == nil && now&marks != f.Attr {
+		if now = now&^marks | f.Attr; now == 0 {
+			now = windows.FILE_ATTRIBUTE_NORMAL
+		}
+		e = windows.SetFileAttributes(p, now&^windows.FILE_ATTRIBUTE_DIRECTORY)
 	}
-	if err != nil {
+	if err != nil || e != nil {
 		return ErrSave
 	}
 	return nil
