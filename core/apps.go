@@ -39,7 +39,8 @@ type App struct {
 }
 
 var (
-	shared    = regexp.MustCompile(`(?i)redistributable|runtime|\.net\b|webview|driver|directx|vulkan|\bsdk\b|visual c\+\+|драйвер`)
+	// Edge is here too: this app's own window is drawn by it.
+	shared    = regexp.MustCompile(`(?i)redistributable|runtime|\.net\b|webview|driver|directx|vulkan|\bsdk\b|visual c\+\+|драйвер|^microsoft edge$`)
 	guid      = regexp.MustCompile(`\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}`)
 	brackets  = regexp.MustCompile(`\([^)]*\)`)
 	versionAt = regexp.MustCompile(`(?i)[\s_-]*(\bversion\b|\bv?\d+(\.\d+)+|\d+(\.\d+)+).*$`)

@@ -192,3 +192,22 @@ func TestOnlyPlainUninstallersAreStarted(t *testing.T) {
 		}
 	}
 }
+
+func TestTheListTellsWhatOthersNeed(t *testing.T) {
+	p := newPC(t)
+	folder := filepath.Join(p.w.Drive, "Program Files", "Big")
+	p.put(filepath.Join(folder, "x"), 3000, 1)
+	p.installs(App{ID: "1", Name: "Microsoft Edge", Size: 1000}, App{ID: "2", Name: "Microsoft Visual C++ 2015-2022 Redistributable", Size: 500}, App{ID: "3", Name: "Edge Runner", Size: 2000},
+		App{ID: "4", Name: "Big", Folder: folder}, App{ID: "5", Name: "Whole disk", Folder: filepath.VolumeName(folder) + string(filepath.Separator)})
+	list, err := Apps(p.w, func(string, int64) {})
+	got := ""
+	for _, a := range list {
+		got += a.ID
+		if a.Shared {
+			got += "!"
+		}
+	}
+	if err != nil || got != "431!2!5" || list[0].Size != 3000 || list[4].Size != 0 {
+		t.Fatal(got, list, err)
+	}
+}
