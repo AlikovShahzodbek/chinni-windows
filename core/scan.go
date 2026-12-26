@@ -46,6 +46,8 @@ type Item struct {
 	place  string
 	// twins are the other files of a set of copies.
 	twins []Piece
+	// app is the program that left it.
+	app *App
 }
 
 // Progress is told what is being read. It is called from several goroutines.

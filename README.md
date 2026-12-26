@@ -6,6 +6,7 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - **Keraksiz fayllar:** Temp, brauzer va ilovalar keşi, xato hisobotlari, qolib ketgan yangilanişlar.
 - **Dasturçi axlati:** npm, Gradle, NuGet, pip, Android, Unity, kod muharrirlari, AI modellar.
 - **Katta fayllar:** 100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar.
+- **Dasturlar:** dasturni öz öçirgiçi olib taşlaydi, keyin undan `AppData` da qolgan papkalar topiladi va Savatga köçadi. Nomi aynan mos kelmasa yoki boşqa dastur işlatsa, taklif qilinmaydi. `Program Files`, `ProgramData` va registrga tegilmaydi.
 - **Disk xaritasi:** joyni nima egallagani va oxirgi ölçovdan beri nima ösgani.
 - **Bir xil fayllar:** foydalanuvçi papkasi va boşqa içki disklarda (masalan, D). Oxirgi nusxa heç qaçon ketmaydi.
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
@@ -15,7 +16,7 @@ C diskni tozalaydigan kiçik ilova. [macOS uçun Çinni](https://github.com/Alba
 - Tozalangan narsa avval Çinni Savatiga köçadi (`%LOCALAPPDATA%\Chinni\Savat`, boşqa diskda `Chinni Savati`), undan joyiga qaytarsa böladi. Joy Savatdan butunlay öçirilgaç böşaydi, u alohida söraladi.
 - Windowsning öz Savati işlatilmaydi: u siğmagan narsani indamay butunlay öçiradi.
 - Oçiq ilovaning keşiga tegilmaydi. Bu tekşiruvda ham, köçirişdan oldin ham qaraladi.
-- Faqat `core/places.go` jadvalidagi joylar va siz tanlagan katta yoki bir xil fayllar köçadi. Havolalar (junction, symlink) va OneDrive fayllariga tegilmaydi.
+- Faqat `core/places.go` jadvalidagi joylar, siz tanlagan katta yoki bir xil fayllar va öçirilgan dastur qoldiqlari köçadi. Havolalar (junction, symlink) va OneDrive fayllariga tegilmaydi.
 - Internetga heç narsa yuborilmaydi.
 
 ## Işlatiş

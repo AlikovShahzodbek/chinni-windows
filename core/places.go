@@ -15,6 +15,8 @@ type Workspace struct {
 	// Others are the other built-in disks. Only copies of files are looked for there.
 	Others  []string
 	Running func() map[string]bool
+	// Installed lists the programs; false when Windows does not tell.
+	Installed func() ([]App, bool)
 }
 
 // Live is this PC and this person.
@@ -31,7 +33,7 @@ func Live() (Workspace, error) {
 	}
 	home = longName(home)
 	w := Workspace{Home: home, Local: env("LOCALAPPDATA", filepath.Join(home, "AppData", "Local")),
-		Roaming: env("APPDATA", filepath.Join(home, "AppData", "Roaming")), Running: Running}
+		Roaming: env("APPDATA", filepath.Join(home, "AppData", "Roaming")), Running: Running, Installed: installed}
 	w.Drive = filepath.VolumeName(w.Local) + string(filepath.Separator)
 	w.Others = otherDisks(w.Drive)
 	w.Temp = env("TEMP", filepath.Join(w.Local, "Temp"))
@@ -47,12 +49,24 @@ func Sandbox(root string) Workspace {
 	home := filepath.Join(root, "Users", "sinov")
 	local := filepath.Join(home, "AppData", "Local")
 	w := Workspace{Home: home, Local: local, Roaming: filepath.Join(home, "AppData", "Roaming"), Temp: filepath.Join(local, "Temp"),
-		Drive: root, Running: Running}
+		Drive: root, Running: Running, Installed: pretended}
 	// A second pretend disk beside the first.
 	if d := filepath.Clean(root) + "-D"; Exists(d) {
 		w.Others = []string{d}
 	}
 	return w
+}
+
+// pretended keeps a trial away from the real programs of the PC.
+func pretended() ([]App, bool) {
+	list, ok := installed()
+	var out []App
+	for _, a := range list {
+		if strings.Contains(a.ID, ":ChinniSinov") {
+			out = append(out, a)
+		}
+	}
+	return out, ok
 }
 
 // Own is where this app keeps its things.
@@ -110,6 +124,8 @@ const (
 	Junk  = "junk"
 	Large = "large"
 	Dev   = "dev"
+	// left marks what an uninstalled program left.
+	left = "left"
 )
 
 // Place is a row of the table below: the only spots, apart from large files, from which anything is ever offered.

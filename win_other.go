@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"chinni/core"
 )
@@ -25,5 +26,11 @@ func setWatch(bool) error  { return errNone }
 func binSize(string) int64 { return 0 }
 
 func runTool(string) error { return errNone }
+
+// The pretend uninstaller empties the pretend list.
+func runUninstaller(_, _ string, _, _ func() bool) error {
+	time.Sleep(2 * time.Second)
+	return os.WriteFile(os.Getenv("CHINNI_APPS"), []byte("[]"), 0o600)
+}
 
 func notify(title, text string) (bool, int) { fmt.Println(title + "\n" + text); return false, 0 }

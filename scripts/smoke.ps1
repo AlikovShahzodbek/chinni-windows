@@ -70,6 +70,26 @@ $s = Ask '/copies'
 Must ($s.copies.Count -eq 1 -and $s.copies[0].files[0].path -eq "$other\Rasmlar\toy.jpg") 'bir xil fayllar topildi'
 $s = Ask '/clean' @{ ids = @($s.copies[0].files.id) }
 Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and @("$other\Rasmlar\toy.jpg", "$user\Downloads\toy (1).jpg" | Where-Object { Test-Path $_ }).Count -eq 1) 'oxirgi nusxa joyida qoldi'
+# Sinov dasturi: öçirgiçi faqat röyxatdagi öz yozuvini öçiradi.
+$reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinniSinov'
+New-Item $reg -Force | Out-Null
+Set-ItemProperty $reg DisplayName 'Sinov Dasturi 1.2'; Set-ItemProperty $reg Publisher 'Sinov LLC'
+Set-ItemProperty $reg UninstallString ($env:SystemRoot + '\System32\reg.exe delete HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinniSinov /f')
+Put "$user\AppData\Roaming\Sinov Dasturi\a" 5 3; Put "$local\Sinov\SinovDasturi\a" 7 3; Put "$local\Sinov\Boshqa\a" 7 3
+$s = Ask '/apps'
+Must ($s.apps.Count -eq 1 -and $s.apps[0].removable) 'sinovda faqat sinov dasturi körinadi'
+$s = Ask '/uninstall' @{ what = $s.apps[0].id }
+Must ($s.outcome.count -eq 1 -and -not (Test-Path $reg)) 'öçirgiç işladi, dastur röyxatdan ketdi'
+Must ($s.remains.Count -eq 2) "qoldiqlar topildi: $($s.remains.name -join ', ')"
+$s = Ask '/clean' @{ ids = @($s.remains.id) }
+Must ($s.outcome.count -eq 2 -and (Test-Path "$local\Sinov\Boshqa\a") -and -not (Test-Path "$local\Sinov\SinovDasturi")) 'qoldiqlar Savatga köçdi, boşqasi joyida'
+# Öçirgiç işlamay qolsa, qoldiq taklif qilinmaydi.
+New-Item $reg -Force | Out-Null
+Set-ItemProperty $reg DisplayName 'Sinov Dasturi 1.2'; Set-ItemProperty $reg UninstallString ($env:SystemRoot + '\System32\reg.exe delete HKCU\Software\ChinniYoq /f')
+Put "$user\AppData\Roaming\Sinov Dasturi\a" 5 3
+$s = Ask '/apps'; $s = Ask '/uninstall' @{ what = $s.apps[0].id }
+Must ($s.outcome.count -eq 0 -and -not $s.remains -and (Test-Path "$user\AppData\Roaming\Sinov Dasturi\a")) "bekor qilingan öçiriş: $($s.outcome.failed[0].reason)"
+Remove-Item $reg
 $s = Ask '/map'
 $m = Invoke-RestMethod "$base/map" -Headers $key
 Must ($m.parts[0].name -eq 'Users') 'disk xaritasi'
@@ -92,6 +112,10 @@ $env:CHINNI_SANDBOX = $null
 $local = $env:LOCALAPPDATA
 Open-App
 $t = Get-Date; $s = Ask '/scan'; Write-Host ("haqiqiy tekshiruv: {0:n1} s, {1} ta" -f ((Get-Date) - $t).TotalSeconds, $s.items.Count)
+$t = Get-Date; $s = Ask '/apps'
+Write-Host ("haqiqiy dasturlar: {0:n1} s, {1} ta, {2} tasini öçirsa böladi" -f ((Get-Date) - $t).TotalSeconds, $s.apps.Count, @($s.apps | Where-Object removable).Count)
+$s.apps | Select-Object -First 25 | ForEach-Object { Write-Host ("     {0,8:n0} MB  {1} | {2} | {3}" -f ($_.size / 1MB), $_.name, $_.publisher, $_.removable) }
+Must ($s.apps.Count -gt 5) 'haqiqiy dasturlar röyxati olindi'
 $t = Get-Date; $s = Ask '/map'; $m = Invoke-RestMethod "$base/map" -Headers $key
 Write-Host ("haqiqiy xarita: {0:n1} s, {1:n1} GB, band {2:n1} GB" -f ((Get-Date) - $t).TotalSeconds, ($m.size / 1GB), (($s.total - $s.free) / 1GB))
 Must ($m.size -gt 10GB) 'haqiqiy disk ölçandi'
