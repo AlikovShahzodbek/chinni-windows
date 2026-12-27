@@ -71,6 +71,22 @@ $s = Ask '/copies'
 Must ($s.copies.Count -eq 1 -and $s.copies[0].files[0].path -eq "$other\Rasmlar\toy.jpg") 'bir xil fayllar topildi'
 $s = Ask '/clean' @{ ids = @($s.copies[0].files.id) }
 Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and @("$other\Rasmlar\toy.jpg", "$user\Downloads\toy (1).jpg" | Where-Object { Test-Path $_ }).Count -eq 1) 'oxirgi nusxa joyida qoldi'
+# Öxşaş rasmlar: bittasi kiçraytirilgan nusxa, bittasi butunlay boşqa.
+Add-Type -AssemblyName System.Drawing
+function Rasm($path, $seed, $w, $h) {
+  $r = New-Object Random $seed; $i = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($i); $g.Clear([Drawing.Color]::SteelBlue)
+  1..12 | ForEach-Object { $q = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($r.Next(256), $r.Next(256), $r.Next(256))); $g.FillEllipse($q, [single]($r.NextDouble() * $w * .8), [single]($r.NextDouble() * $h * .8), [single]($w * .3), [single]($h * .3)) }
+  $g.Dispose(); New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; $i.Save($path, [Drawing.Imaging.ImageFormat]::Jpeg)
+}
+Rasm "$user\Pictures\dala.jpg" 5 2400 1800; Rasm "$other\Rasmlar\dala kiçik ğ.jpg" 5 1600 1200; Rasm "$user\Pictures\boshqa.jpg" 6 2400 1800
+$s = Ask '/alike'
+Must ($s.alike.Count -eq 1 -and $s.alike[0].files.Count -eq 2 -and $s.alike[0].files[0].name -eq 'dala.jpg') "öxşaş rasmlar topildi: $($s.alike.files.name -join ', ')"
+$k = Invoke-WebRequest "$base/photo?id=$([uri]::EscapeDataString($s.alike[0].files[1].id))" -Headers $key
+Must ($k.StatusCode -eq 200 -and $k.RawContentLength -gt 1000) 'rasmning kiçik körinişi çiqdi'
+$s = Ask '/clean' @{ ids = @($s.alike[0].files.id) }
+Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and $s.alike.Count -eq 0) "guruhdagi oxirgi rasm joyida: $($s.outcome.failed[0].reason)"
+$s = Ask '/erase' @{ ids = @(($s.basket | Where-Object name -like 'dala*').id) }
+Remove-Item "$user\Pictures", "$other\Rasmlar\dala*" -Recurse -Force
 # Muzlatgich: siqiş, aslini öçiriş, qaytariş. Boşi va oxiri xeşlar bilan soliştiriladi.
 $old = "$other\ishlar\eski loyiha"
 Put "$old\bin\katta.dat" 120 100

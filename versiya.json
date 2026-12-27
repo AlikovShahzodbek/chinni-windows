@@ -1,7 +1,8 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "news": [
     "Yangi bölim: Windows bilan birga yonadigan dasturlar. Keraksizini bir bosişda öçirib qöyasiz, istagan payt qayta yoqasiz.",
-    "Docker va WSL (Linux) diskini siqadi: içidan öçirilgan fayllarning joyi Windowsga qaytadi."
+    "Docker va WSL (Linux) diskini siqadi: içidan öçirilgan fayllarning joyi Windowsga qaytadi.",
+    "Öxşaş rasmlarni topadi: ketma-ket olinganlari va kiçraytirilgan nusxalari yonma-yon körsatiladi, keraksizini tanlaysiz."
   ]
 }

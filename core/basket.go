@@ -15,17 +15,18 @@ import (
 )
 
 var (
-	ErrOutside = errors.New("Ruxsat etilgan joydan taşqarida")
-	ErrGuarded = errors.New("Himoyalangan joy")
-	ErrMissing = errors.New("Topilmadi, allaqaçon öçirilgan")
-	ErrChanged = errors.New("Tekşiruvdan keyin özgargan, qayta tekşiring")
-	ErrOpen    = errors.New("Ilova oçiq. Avval uni yoping")
-	ErrBusy    = errors.New("Hozir işlatilmoqda, işi tugagaç urinib köring")
-	ErrTaken   = errors.New("Örnida yangisi paydo bölgan")
-	ErrSave    = errors.New("Savatga yozib bölmadi")
-	ErrUnknown = errors.New("Oçiq dasturlar röyxatini olib bölmadi")
-	ErrLast    = errors.New("Bu oxirgi nusxa, joyida qoldi")
-	ErrErase   = errors.New("Bir qismini öçirib bölmadi, birozdan keyin qayta urining")
+	ErrOutside   = errors.New("Ruxsat etilgan joydan taşqarida")
+	ErrGuarded   = errors.New("Himoyalangan joy")
+	ErrMissing   = errors.New("Topilmadi, allaqaçon öçirilgan")
+	ErrChanged   = errors.New("Tekşiruvdan keyin özgargan, qayta tekşiring")
+	ErrOpen      = errors.New("Ilova oçiq. Avval uni yoping")
+	ErrBusy      = errors.New("Hozir işlatilmoqda, işi tugagaç urinib köring")
+	ErrTaken     = errors.New("Örnida yangisi paydo bölgan")
+	ErrSave      = errors.New("Savatga yozib bölmadi")
+	ErrUnknown   = errors.New("Oçiq dasturlar röyxatini olib bölmadi")
+	ErrLast      = errors.New("Bu oxirgi nusxa, joyida qoldi")
+	ErrLastAlike = errors.New("Guruhdagi oxirgi rasm, joyida qoldi")
+	ErrErase     = errors.New("Bir qismini öçirib bölmadi, birozdan keyin qayta urining")
 )
 
 // Check is the single gate every removal passes, at the moment of removal.
@@ -34,7 +35,7 @@ func Check(w Workspace, it Item, p Piece) error {
 		return ErrOutside
 	}
 	base := w.Home
-	if it.place == Copy || it.place == Found {
+	if it.place == Copy || it.place == Found || it.place == Alike {
 		root, ok := w.copyRoot(p.Path)
 		if !ok {
 			return ErrOutside
@@ -125,6 +126,17 @@ func confirm(w Workspace, it Item, p Piece) error {
 	}
 	if it.place == Agents {
 		return confirmAgent(it, p)
+	}
+	if it.place == Alike {
+		if err := unchanged(p); err != nil {
+			return err
+		}
+		for _, t := range it.twins {
+			if checkCopy(w, t) == nil {
+				return nil
+			}
+		}
+		return ErrLastAlike
 	}
 	if it.place == Copy {
 		if err := unchanged(p); err != nil {
