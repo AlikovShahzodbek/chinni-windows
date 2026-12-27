@@ -34,7 +34,8 @@ func binSize(string) int64      { return 0 }
 func onBattery() bool { return false }
 func calm(bool)       {}
 
-func runTool(string) error { return errNone }
+func runTool(string) error     { return errNone }
+func elevatedReg(string) error { return errNone }
 
 // The pretend uninstaller empties the pretend list.
 func runUninstaller(_, _ string, _, _ func() bool) error {

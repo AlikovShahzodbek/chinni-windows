@@ -145,6 +145,25 @@ Put "$user\AppData\Roaming\Sinov Dasturi\a" 5 3
 $s = Ask '/apps'; $s = Ask '/uninstall' @{ what = $s.apps[0].id }
 Must ($s.outcome.count -eq 0 -and -not $s.remains -and (Test-Path "$user\AppData\Roaming\Sinov Dasturi\a")) "bekor qilingan öçiriş: $($s.outcome.failed[0].reason)"
 Remove-Item $reg
+# Windows bilan yonadiganlar: oddiy, hamma uçun va papkadagi yorliq. Belgi Dispetçernikidek yozilişi kerak.
+$cv = 'Software\Microsoft\Windows\CurrentVersion'; $yorliq = "$([Environment]::GetFolderPath('Startup'))\ChinniSinov yorliq.lnk"
+$note = "$env:SystemRoot\System32\notepad.exe"
+Set-ItemProperty "HKCU:\$cv\Run" ChinniSinov "`"$note`" /x"; Set-ItemProperty "HKLM:\$cv\Run" ChinniSinovPc 'C:\yoq\eski.exe -a'
+$l = (New-Object -ComObject WScript.Shell).CreateShortcut($yorliq); $l.TargetPath = $note; $l.Save()
+function Boots { $r = Invoke-RestMethod "$base/startup" -Headers $key; $r }
+function Flip($id, $on) { Invoke-RestMethod "$base/startup" -Method Post -Headers $key -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes((@{ what = $id; on = $on } | ConvertTo-Json))) }
+$b = Boots; $b | ForEach-Object { Write-Host "     $($_.id) | $($_.name) | $($_.path) | $($_.on) | $($_.dead)" }
+Must (@($b).Count -eq 3 -and @($b | Where-Object on).Count -eq 3) 'uçta sinov yozuvi topildi'
+Must (($b | Where-Object id -like 'papka:*').path -eq $note -and ($b | Where-Object id -eq 'pc:ChinniSinovPc').dead -and -not ($b | Where-Object id -eq 'men:ChinniSinov').dead) 'fayllari aniqlandi'
+foreach ($x in $b) { $r = Flip $x.id $false; Must $r.ok "öçirildi: $($x.id) $($r.why)" }
+Must (@(Boots | Where-Object on).Count -eq 0) 'hammasi öçiq'
+$mark = (Get-ItemProperty "HKCU:\$cv\Explorer\StartupApproved\Run").ChinniSinov
+Must ($mark.Count -eq 12 -and $mark[0] -eq 3 -and [Math]::Abs(([DateTime]::FromFileTimeUtc([BitConverter]::ToInt64($mark, 4)) - [DateTime]::UtcNow).TotalMinutes) -lt 5) 'belgi Dispetçernikidek'
+Must ((Get-ItemProperty "HKLM:\$cv\Explorer\StartupApproved\Run").ChinniSinovPc[0] -eq 3 -and (Get-ItemProperty "HKCU:\$cv\Run").ChinniSinov) 'yozuvning özi joyida'
+foreach ($x in $b) { Must (Flip $x.id $true).ok "yoqildi: $($x.id)" }
+Must (@(Boots | Where-Object on).Count -eq 3 -and -not (Flip 'men:yoq' $false).ok) 'hammasi yana yoniq, yöq narsa rad etildi'
+foreach ($h in 'HKCU', 'HKLM') { Remove-ItemProperty "${h}:\$cv\Run", "${h}:\$cv\Explorer\StartupApproved\Run" -Name ChinniSinov* }
+Remove-Item $yorliq; Remove-ItemProperty "HKCU:\$cv\Explorer\StartupApproved\StartupFolder" -Name ChinniSinov*
 $s = Ask '/map'
 $m = Invoke-RestMethod "$base/map" -Headers $key
 Must ($m.parts[0].name -eq 'Users') 'disk xaritasi'
@@ -203,6 +222,8 @@ $t = Get-Date; $s = Ask '/apps'
 Write-Host ("haqiqiy dasturlar: {0:n1} s, {1} ta, {2} tasini öçirsa böladi" -f ((Get-Date) - $t).TotalSeconds, $s.apps.Count, @($s.apps | Where-Object removable).Count)
 $s.apps | Select-Object -First 25 | ForEach-Object { Write-Host ("     {0,8:n0} MB  {1} | {2} | {3}" -f ($_.size / 1MB), $_.name, $_.publisher, $_.removable) }
 Must ($s.apps.Count -gt 5) 'haqiqiy dasturlar röyxati olindi'
+$t = Get-Date; $b = Invoke-RestMethod "$base/startup" -Headers $key; Write-Host ("haqiqiy birga yonadiganlar: {0:n1} s, {1} ta" -f ((Get-Date) - $t).TotalSeconds, @($b).Count)
+$b | ForEach-Object { Write-Host "     $($_.id) | $($_.name) | $($_.path) | $($_.on) | $($_.memory)" }
 $t = Get-Date; $s = Ask '/map'; $m = Invoke-RestMethod "$base/map" -Headers $key
 Write-Host ("haqiqiy xarita: {0:n1} s, {1:n1} GB, band {2:n1} GB" -f ((Get-Date) - $t).TotalSeconds, ($m.size / 1GB), (($s.total - $s.free) / 1GB))
 Must ($m.size -gt 10GB) 'haqiqiy disk ölçandi'

@@ -185,6 +185,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(s.state())
 		case "/events":
 			s.events(w, r)
+		case "/startup":
+			reply(s.starters())
 		case "/map":
 			reply(s.level(r.URL.Query()["n"]))
 		default:
@@ -277,6 +279,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ok = s.run("restore", func() { s.restore(ask.IDs) })
 	case "/erase":
 		ok = s.run("erase", func() { s.erase(ask.IDs) })
+	case "/startup":
+		why := setStarter(ask.What, ask.On)
+		reply(map[string]any{"ok": why == "", "why": why})
+		return
 	case "/watch":
 		ok = setWatch(ask.On) == nil
 		s.changed()
