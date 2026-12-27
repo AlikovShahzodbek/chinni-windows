@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"chinni/core"
+	"chinni/til"
 )
 
 func workspace() (core.Workspace, error) {
@@ -68,15 +69,16 @@ func main() {
 	}
 	w, err := workspace()
 	if err != nil {
-		tell("Çinni oçilmadi: " + err.Error())
+		tell(til.Say("Çinni oçilmadi: {0}", til.Say(err.Error())))
 		os.Exit(1)
 	}
+	til.Set(core.Remember(w).Language)
 	if word == "--watch" {
 		watch(w)
 		return
 	}
 	if err := os.MkdirAll(w.Own(), 0o700); err != nil {
-		tell("Çinni öz papkasini yarata olmadi: " + err.Error())
+		tell(til.Say("Çinni öz papkasini yarata olmadi: {0}", err))
 		os.Exit(1)
 	}
 	if word == "--tray" {
@@ -102,12 +104,12 @@ func main() {
 	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		tell("Çinni oçilmadi: " + err.Error())
+		tell(til.Say("Çinni oçilmadi: {0}", til.Say(err.Error())))
 		os.Exit(1)
 	}
 	s := newServer(w, hex.EncodeToString(raw), l.Addr().String())
 	if word == "--updated" {
-		s.outcome = &Outcome{What: "updated", Name: version, Count: 1, Failed: []Failure{}, News: own.News}
+		s.outcome = &Outcome{What: "updated", Name: version, Count: 1, Failed: []Failure{}, News: own.news()}
 	}
 	url := s.url()
 	writeAddress(file, url)
@@ -126,7 +128,7 @@ func main() {
 	if quiet {
 		fmt.Println(url)
 	} else if err := openWindow(w, url+page); err != nil {
-		tell("Oynani oçib bölmadi: " + err.Error())
+		tell(til.Say("Oynani oçib bölmadi: {0}", err))
 		os.Remove(file)
 		os.Exit(1)
 	}
@@ -176,17 +178,17 @@ func watch(w core.Workspace) {
 	m.Notified = now
 	_ = m.Save(w)
 	drive := filepath.VolumeName(w.Drive)
-	title, text := "Haftalik tekşiruv", fmt.Sprintf("%s keraksiz fayl yiğildi, %s diskida %s böş.", size(safe), drive, size(free))
+	title, text := til.Say("Haftalik tekşiruv"), til.Say("{0} keraksiz fayl yiğildi, {1} diskida {2} böş.", size(safe), drive, size(free))
 	if soon && !full {
-		title, text = drive+" disk tölib boryapti", fmt.Sprintf("Şu tezlikda taxminan %d kunda töladi, hozir %s böş.", max(1, fill.Days), size(free))
+		title, text = til.Say("{0} disk tölib boryapti", drive), til.Say("Şu tezlikda taxminan {0} kunda töladi, hozir {1} böş.", max(1, fill.Days), size(free))
 	}
 	if full {
-		title, text = drive+" disk tölib qolyapti", fmt.Sprintf("%s böş qoldi.", size(free))
+		title, text = til.Say("{0} disk tölib qolyapti", drive), til.Say("{0} böş qoldi.", size(free))
 		if safe > 0 {
-			text += fmt.Sprintf(" %s joyni bexatar böşatiş mumkin.", size(safe))
+			text += til.Say(" {0} joyni bexatar böşatiş mumkin.", size(safe))
 		}
 	}
-	pressed, how := notify(title, text+" Körib tasdiqlaş uçun bosing.")
+	pressed, how := notify(title, text+til.Say(" Körib tasdiqlaş uçun bosing."))
 	if trial {
 		os.Exit(how)
 	}
@@ -207,14 +209,14 @@ func remind(w core.Workspace, now time.Time) {
 			bytes += b.Size
 		}
 		m.Reminded = now
-		title, text, args = "Savatda joy band turibdi", fmt.Sprintf("%s Savatda 30 kundan beri yotibdi. Öçirişni tasdiqlaş uçun bosing.", size(bytes)), []string{"--basket"}
+		title, text, args = til.Say("Savatda joy band turibdi"), til.Say("{0} Savatda 30 kundan beri yotibdi. Öçirişni tasdiqlaş uçun bosing.", size(bytes)), []string{"--basket"}
 	} else if at := source(); at != "" && !m.NoUpdates {
 		r, err := latest(at)
 		if err != nil || !newer(r.Version, version) || m.Told == r.Version {
 			return
 		}
 		m.Told = r.Version
-		title, text = "Çinnining yangi versiyasi çiqdi", fmt.Sprintf("%s tayyor. Çinnini oçib, “Yangilaş”ni bosing.", r.Version)
+		title, text = til.Say("Çinnining yangi versiyasi çiqdi"), til.Say("{0} tayyor. Çinnini oçib, “Yangilaş”ni bosing.", r.Version)
 	}
 	if title == "" {
 		return
@@ -250,7 +252,7 @@ func keepDiary(w core.Workspace, now time.Time, trial bool) {
 func size(n int64) string {
 	gb := float64(n) / (1 << 30)
 	if gb < 1 {
-		return fmt.Sprintf("%.0f MB", float64(n)/(1<<20))
+		return til.Amount(fmt.Sprintf("%.0f MB", float64(n)/(1<<20)))
 	}
 	s := []byte(fmt.Sprintf("%.1f GB", gb))
 	for i := range s {
@@ -258,5 +260,5 @@ func size(n int64) string {
 			s[i] = ','
 		}
 	}
-	return string(s)
+	return til.Amount(string(s))
 }

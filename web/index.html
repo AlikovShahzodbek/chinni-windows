@@ -13,7 +13,7 @@
 --r0:#4cc2ff;--r1:#2b88d8;--r2:#7f9bd1;--r3:#ff8a5c;--r5:#465066;--r6:#8ff5d2;--tick:#6f7f9e;--ice:#bdf3ff}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--mica) fixed var(--bg);color:var(--ink);display:grid;grid-template-columns:244px 1fr;user-select:none;overflow:hidden}
+body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--mica) fixed var(--bg);color:var(--ink);display:grid;grid-template-columns:260px 1fr;user-select:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
 button:disabled{cursor:default;opacity:.45}
 :focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:8px}
@@ -23,7 +23,7 @@ nav button{display:flex;gap:12px;align-items:center;padding:0 12px;min-height:36
 nav button:hover{background:var(--hover)}
 nav button[aria-current=page]{background:var(--hover)}nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--mark);animation:mark .25s ease-out}@keyframes mark{from{scale:1 .2}}
 nav button span{flex:1;white-space:nowrap}
-nav small{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums}
+nav small{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:-4px}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 nav svg{color:var(--soft)}nav [aria-current=page] svg,.row>svg{color:var(--mark)}
 nav .fresh{margin-top:auto;background:var(--glaze);color:var(--onglaze);font-weight:600}nav .fresh:hover:not(:disabled){background:var(--glaze);filter:brightness(1.08)}nav .fresh svg{color:inherit}nav .fresh+.disk{margin-top:0}
@@ -58,6 +58,7 @@ footer div{flex:1}footer b{font-weight:600;display:block}footer span{color:var(-
 .go{background:var(--glaze);color:var(--onglaze);font-weight:600;padding:8px 22px;min-height:36px;border-radius:5px;text-align:center;white-space:nowrap}
 .go:hover:not(:disabled){filter:brightness(1.08)}.go:active:not(:disabled),.plain:active:not(:disabled){scale:.98}
 .plain{padding:7px 16px;border-radius:5px;border:1px solid var(--edge);background:var(--hover);font-weight:600;white-space:nowrap}
+select.plain{color:var(--ink);cursor:pointer;height:36px;padding:0 10px}select.plain option{background:var(--sheet);color:var(--ink)}
 .plain:hover:not(:disabled){background:var(--track)}
 .empty{padding:56px 24px;text-align:center;color:var(--soft)}.empty b{display:block;color:var(--ink);font-size:18px;font-weight:600;margin-bottom:4px}.empty .go{margin-top:20px}
 .live{display:flex;align-items:center;gap:12px;font-size:13px;margin-top:9px}.live span{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live .bar{flex:1;margin:0}.live small{width:58px;text-align:right;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
@@ -115,10 +116,31 @@ dialog div{display:flex;justify-content:flex-end;gap:10px}
 <body>
 <nav id="nav"></nav>
 <main id="main"></main>
-<dialog id="ask"><h3></h3><p></p><div><button class="plain" value="no">Bekor qiliş</button><button class="go" value="yes"></button></div></dialog>
-<dialog id="photo"><img alt=""><span></span><div><button class="plain">Oldingisi</button><button class="plain">Keyingisi</button><button class="plain">Papkada körsatiş</button><button class="go">Yopiş</button></div></dialog>
+<dialog id="ask"><h3></h3><p></p><div><button class="plain" value="no"></button><button class="go" value="yes"></button></div></dialog>
+<dialog id="photo"><img alt=""><span></span><div><button class="plain"></button><button class="plain"></button><button class="plain"></button><button class="go"></button></div></dialog>
 <script>
 "use strict"
+// The words. A sentence stands here once, in Uzbek with ş, ç, ö and ğ, and is the key to its other spellings and languages (til/sozlar.json).
+const TIL=/*TIL*/null||{lang:"uz-yangi",words:{},program:{},phrases:{}},LANG=TIL.lang
+const latin={ş:"sh",ç:"ch",ö:"oʻ",ğ:"gʻ",Ş:"Sh",Ç:"Ch",Ö:"Oʻ",Ğ:"Gʻ"},plain=s=>LANG==="uz-yangi"?s:s.replace(/[şçöğŞÇÖĞ]/g,c=>latin[c])
+function form(v,f){const n=Math.abs(parseInt(v))||0;if(f.length<3)return f[n===1?0:1];const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>1&&a<5&&(b<12||b>14)?1:2]}
+const fill=(text,v)=>text.replace(/\{(\d)(?:\|([^}]*))?\}/g,(_,i,f)=>f?form(v[i],f.split("|")):v[i])
+function T(parts,...v){const k=parts.reduce((a,p,i)=>a+`{${i-1}}`+p),b=k.trim(),[lead,tail]=k.split(b);return lead+fill(TIL.words[b]||plain(b),v)+tail}
+// tr is for words that come from the program among names of files: only what stands in the list of words is touched.
+function finder(words){
+  const whole=k=>words[k]||plain(k),gaps=Object.keys(words).filter(k=>/\{\d\}/.test(k)).sort((a,b)=>b.length-a.length).map(k=>({k,at:RegExp("^"+k.replace(/[.*+?^$()|[\]\\]/g,"\\$&").replace(/\{\d\}/g,"([^]+?)")+"$")}))
+  const find=s=>{
+    if(s in words)return whole(s)
+    for(const g of gaps){const m=g.at.exec(s);if(m)return fill(whole(g.k),m.slice(1).map(find))}
+    return s
+  }
+  return find
+}
+const line=finder(TIL.program),tr=s=>s?s.split("\n").map(line).join(". "):s,heard=finder(TIL.phrases),phrase=s=>LANG==="en"?heard(s).replace(/(\d),(\d)/,"$1.$2"):heard(s)
+const nameOf=i=>i.section==="junk"||i.section==="dev"||i.section==="agents"?tr(i.name):i.name
+document.documentElement.lang=LANG.slice(0,2)
+document.querySelector("#ask .plain").textContent=T`Bekor qiliş`
+;[T`Oldingisi`,T`Keyingisi`,T`Papkada körsatiş`,T`Yopiş`].forEach((x,i)=>document.querySelectorAll("#photo button")[i].textContent=x)
 const key=new URLSearchParams(location.search).get("k")
 const link=(p,q="")=>p+"?k="+key+q
 document.head.append(Object.assign(document.createElement("link"),{rel:"icon",href:link("/belgi.png")}))
@@ -155,6 +177,7 @@ const shapes={
   slow:"M4 18a9 9 0 1 1 16 0M12 14l4-5",
   settings:"M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h12M20 12h0",
   update:"M12 4v11M7.500 10.500L12 15l4.500-4.500M5 20h14",
+  language:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18",
   see:"M3 7h6l2 2h10v10H3zM3 7V5h6",
   go:"M9 5l7 7-7 7",
 }
@@ -163,30 +186,30 @@ function sign(name){
   s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");p.setAttribute("d",shapes[name]);s.append(p);return s
 }
 const G=1073741824,M=1048576
-const num=(x,d)=>x.toFixed(d).replace(".",",")
-function parts(n){return n>=G?[num(n/G,n>=100*G?0:1),"GB"]:n>=M?[num(n/M,0),"MB"]:[num(n/1024,0),"KB"]}
+const num=(x,d)=>LANG==="en"?x.toFixed(d):x.toFixed(d).replace(".",",")
+function parts(n){return n>=G?[num(n/G,n>=100*G?0:1),T`GB`]:n>=M?[num(n/M,0),T`MB`]:[num(n/1024,0),T`KB`]}
 const size=n=>parts(n).join(" ")
-const months=["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"]
-function date(t){const d=new Date(t);return d.getFullYear()<2000?"":d.getDate()+"-"+months[d.getMonth()]+(d.getFullYear()===new Date().getFullYear()?"":" "+d.getFullYear())}
+const months=[T`yanvar`,T`fevral`,T`mart`,T`aprel`,T`may`,T`iyun`,T`iyul`,T`avgust`,T`sentabr`,T`oktabr`,T`noyabr`,T`dekabr`]
+function date(t){const d=new Date(t);return d.getFullYear()<2000?"":T`${d.getDate()}-${months[d.getMonth()]}`+(d.getFullYear()===new Date().getFullYear()?"":" "+d.getFullYear())}
 const sum=a=>a.reduce((n,x)=>n+x.size,0)
 
 const sections={
-  all:{name:"Umumiy"},
-  search:{name:"Qidiruv",about:"Oddiy gap bilan yozing, masalan “1 GB dan katta eski videolar”. Fayllarning nomi, hajmi va sanasiga qaraladi, içi oçilmaydi."},
-  junk:{name:"Keraksiz fayllar",about:"Yiğilib qolgan vaqtinça fayllar. Ilovalar ularni özi qayta yaratadi, oçiq turganlarinikiga tegilmaydi."},
-  large:{name:"Katta fayllar",about:"100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar. Heç biri oldindan belgilanmaydi, özingiz tanlaysiz."},
-  dev:{name:"Dasturçi axlati",about:"Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar."},
-  agents:{name:"AI nusxalari",about:"Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Saqlanmagan işi borlari körsatiladi, lekin tegilmaydi."},
-  apps:{name:"Dasturlar",about:"Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi."},
-  startup:{name:"Birga yonadiganlar",about:"Windows yonganda özi oçiladigan dasturlar. Keraksizini öçirsangiz, kompyuter tezroq yonadi. Dasturning özi joyida qoladi, istagan payt qayta yoqasiz."},
-  copies:{name:"Bir xil fayllar",about:"Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi."},
-  alike:{name:"Öxşaş rasmlar",about:"Ketma-ket olingan, kiçraytirilgan yoki messenjerdan qayta kelgan bir xil körinişdagi rasmlar. Ular aynan bir xil emas, rasmni bosib kattaroq köring va özingiz tanlang."},
-  map:{name:"Disk xaritasi",about:"Joyni nima egallaganini körsatadi, heç narsani öçirmaydi. Papkani bosib, içiga kiring."},
-  freezer:{name:"Muzlatgich",about:"Ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi, kerak bölsa joyiga qaytaradi. Zip asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi."},
-  history:{name:"Disk tarixi",about:"Diskni kunma-kun nima töldirgani. Yozuv faqat şu kompyuterda turadi, heç narsa öçirilmaydi."},
-  windows:{name:"Windowsning özi",about:"Bularni Çinni özi öçirmaydi: Windowsning rasmiy vositasi yoki öz dasturi tozalaydi, Savatga tuşmaydi."},
-  settings:{name:"Sozlamalar",about:"Hammasini istagan payt öçirsa böladi."},
-  basket:{name:"Savat",about:"Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi."},
+  all:{name:T`Umumiy`},
+  search:{name:T`Qidiruv`,about:T`Oddiy gap bilan yozing, masalan “1 GB dan katta eski videolar”. Fayllarning nomi, hajmi va sanasiga qaraladi, içi oçilmaydi.`},
+  junk:{name:T`Keraksiz fayllar`,about:T`Yiğilib qolgan vaqtinça fayllar. Ilovalar ularni özi qayta yaratadi, oçiq turganlarinikiga tegilmaydi.`},
+  large:{name:T`Katta fayllar`,about:T`100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar. Heç biri oldindan belgilanmaydi, özingiz tanlaysiz.`},
+  dev:{name:T`Dasturçi axlati`,about:T`Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar.`},
+  agents:{name:T`AI nusxalari`,about:T`Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Saqlanmagan işi borlari körsatiladi, lekin tegilmaydi.`},
+  apps:{name:T`Dasturlar`,about:T`Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi.`},
+  startup:{name:T`Birga yonadiganlar`,about:T`Windows yonganda özi oçiladigan dasturlar. Keraksizini öçirsangiz, kompyuter tezroq yonadi. Dasturning özi joyida qoladi, istagan payt qayta yoqasiz.`},
+  copies:{name:T`Bir xil fayllar`,about:T`Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi.`},
+  alike:{name:T`Öxşaş rasmlar`,about:T`Ketma-ket olingan, kiçraytirilgan yoki messenjerdan qayta kelgan bir xil körinişdagi rasmlar. Ular aynan bir xil emas, rasmni bosib kattaroq köring va özingiz tanlang.`},
+  map:{name:T`Disk xaritasi`,about:T`Joyni nima egallaganini körsatadi, heç narsani öçirmaydi. Papkani bosib, içiga kiring.`},
+  freezer:{name:T`Muzlatgich`,about:T`Ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi, kerak bölsa joyiga qaytaradi. Zip asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi.`},
+  history:{name:T`Disk tarixi`,about:T`Diskni kunma-kun nima töldirgani. Yozuv faqat şu kompyuterda turadi, heç narsa öçirilmaydi.`},
+  windows:{name:T`Windowsning özi`,about:T`Bularni Çinni özi öçirmaydi: Windowsning rasmiy vositasi yoki öz dasturi tozalaydi, Savatga tuşmaydi.`},
+  settings:{name:T`Sozlamalar`,about:T`Hammasini istagan payt öçirsa böladi.`},
+  basket:{name:T`Savat`,about:T`Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi.`},
 }
 let state=null,view=sections[location.hash.slice(1)]?location.hash.slice(1):"all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null,asked="",answer=null,asking=0
 
@@ -212,7 +235,7 @@ const ring=(()=>{
   const canvas=el("canvas",{role:"img"}),c=canvas.getContext("2d"),number=el("b"),under=el("span")
   const box=el("div",{class:"ring"},canvas,el("div",{class:"mid"},number,under)),keys=el("div",{class:"keys"})
   const still=matchMedia("(prefers-reduced-motion:reduce)"),dark=matchMedia("(prefers-color-scheme:dark)"),at={x:-1e4,y:-1e4}
-  const names=()=>[whole?"Windows va tizim":null,whole?"Dasturlar":null,whole?"Fayllar":"Band","Keraksiz","Savatda","Böş"],places=["windows","apps","map","junk","basket",null]
+  const names=()=>[whole?T`Windows va tizim`:null,whole?T`Dasturlar`:null,whole?T`Fayllar`:T`Band`,T`Keraksiz`,T`Savatda`,T`Böş`],places=["windows","apps","map","junk","basket",null]
   let hot=-1,shares=[],turned=0
   let colors=null,clock=0,last=0,frame=0,until=0,skip=false,cost=0,born=-1,first=true,free=null,share=null,scanned=null
 
@@ -250,8 +273,8 @@ const ring=(()=>{
     if(old.length===shown.length&&shown.every((r,i)=>+old[i].dataset.role===r&&old[i].dataset.name===names()[r]))shown.forEach((r,i)=>old[i].querySelector("b").textContent=size(s[r]))
     else keys.replaceChildren(...shown.map(i=>el("button",{"data-role":i,"data-name":names()[i],onpointerenter:()=>point(i),onpointerleave:()=>point(-1),onfocus:()=>point(i),onblur:()=>point(-1),onclick:()=>open(i)},el("i",{style:`background:var(--r${i===BASKET?3:i})`+(i===BASKET?";opacity:.55":"")}),names()[i],el("b",{},size(s[i])))))
     keys.querySelector(".words")?.remove()
-    keys.append(...(whole||busy||!state.scanned?[]:[el("button",{class:"words",onclick:()=>post("/map")},"Nima egallaganini ölçaş")]))
-    canvas.setAttribute("aria-label",`${state.drive} diskining ${Math.round(100*(1-s[FREE]/state.total))} foizi band, ${size(s[FREE])} böş`)
+    keys.append(...(whole||busy||!state.scanned?[]:[el("button",{class:"words",onclick:()=>post("/map")},T`Nima egallaganini ölçaş`)]))
+    canvas.setAttribute("aria-label",T`${state.drive} diskining ${Math.round(100*(1-s[FREE]/state.total))} foizi band, ${size(s[FREE])} böş`)
     goal.free=s[FREE];goal.share=1-s[FREE]/state.total
     if(moves)wake(5)
     tell()
@@ -272,8 +295,8 @@ const ring=(()=>{
     if(!state)return
     if(free===null||still.matches){free=goal.free;share=goal.share}
     const working=busy&&!["clean","erase","restore"].includes(busy.what)
-    let text=Math.round(100*share)+"%",about="band"
-    if(working){text=busy.of?Math.min(99,Math.floor(100*busy.bytes/busy.of))+"%":busy.bytes?size(busy.bytes):"…";about=busy.of?"bajarildi":busy.bytes?"körib çiqildi":""}
+    let text=Math.round(100*share)+"%",about=T`band`
+    if(working){text=busy.of?Math.min(99,Math.floor(100*busy.bytes/busy.of))+"%":busy.bytes?size(busy.bytes):"…";about=busy.of?T`bajarildi`:busy.bytes?T`körib çiqildi`:""}
     else if(hot>=0&&!busy&&names()[hot]){text=size(shares[hot]);about=names()[hot]}
     if(number.textContent!==text){number.textContent=text;number.className=text.length>5?"long":""}
     if(under.textContent!==about)under.textContent=about
@@ -442,26 +465,26 @@ function go(v){view=v;draw();if(v==="startup")loadStarters();if(v==="map"&&state
 function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
-  document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),"Çinni"),
+  document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),T`Çinni`),
     row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("startup"),row("copies",extra()),row("alike",(state.alike||[]).reduce((n,c)=>n+c.spare,0)),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
-    state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},`${state.release.version} ga yangilaş`)):"",
-    el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
+    state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},T`${state.release.version} ga yangilaş`)):"",
+    el("div",{class:"disk"},el("b",{},T`${size(state.free)} böş`),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
-      el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
+      el("p",{},T`${state.drive} diski, hajmi ${size(state.total)}`)))
 }
 
 function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))))}
 
-const doing={update:"Yangi versiya yuklanmoqda",scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",alike:"Rasmlar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",squeeze:"Disk siqilmoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
+const doing={update:T`Yangi versiya yuklanmoqda`,scan:T`Tekşirilmoqda`,map:T`Disk ölçanmoqda`,copies:T`Fayllar soliştirilmoqda`,alike:T`Rasmlar soliştirilmoqda`,apps:T`Dasturlar röyxati olinmoqda`,index:T`Fayllar röyxati tuzilmoqda`,agents:T`Agentlar nusxalari tekşirilmoqda`,cold:T`Eski loyihalar qidirilmoqda`,freeze:T`Siqilmoqda va asli bilan soliştirilmoqda`,thaw:T`Joyiga qaytarilmoqda`,retire:T`Loyiha bilan soliştirilmoqda`,uninstall:T`Öçirgiç işlamoqda`,tool:T`Windows öz qismlarini tozalamoqda`,squeeze:T`Disk siqilmoqda`,clean:T`Savatga köçirilmoqda`,restore:T`Joyiga qaytarilmoqda`,erase:T`Butunlay öçirilmoqda`}
 function drawBusy(){
   const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"||busy.what==="squeeze",out=busy.what==="uninstall",renew=busy.what==="update"
   return home(el("h2",{},doing[busy.what]),
-    heavy||slow?el("p",{},heavy?"Oynani yopmang.":"Bu uzoq ketişi mumkin, kompyuterni öçirmang."):null,
-    out?el("p",{},"Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz."):null,
-    renew?el("p",{},"Fayl tekşirilgaç bu oyna yopilib, yangi versiya özi oçiladi."):null,
+    heavy||slow?el("p",{},heavy?T`Oynani yopmang.`:T`Bu uzoq ketişi mumkin, kompyuterni öçirmang.`):null,
+    out?el("p",{},T`Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz.`):null,
+    renew?el("p",{},T`Fayl tekşirilgaç bu oyna yopilib, yangi versiya özi oçiladi.`):null,
     el("p",{class:"path",id:"b-p"}),el("div",{id:"b-l"}),
-    out?el("button",{class:"plain",onclick:()=>post("/stop")},"Öçirmadim, qaytiş"):null,
-    renew?el("button",{class:"plain",onclick:()=>post("/stop")},"Bekor qiliş"):null)
+    out?el("button",{class:"plain",onclick:()=>post("/stop")},T`Öçirmadim, qaytiş`):null,
+    renew?el("button",{class:"plain",onclick:()=>post("/stop")},T`Bekor qiliş`):null)
 }
 function tickBusy(){
   const n=document.getElementById("b-p");if(!n||!busy)return
@@ -473,27 +496,27 @@ function tickBusy(){
 let told=""
 function said(){
   const o=state.outcome;if(!o)return null
-  const t={clean:`${size(o.bytes)} Savatga köçdi`,restore:`${size(o.bytes)} joyiga qaytdi`,erase:`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?`Windows tozaladi, ${size(o.bytes)} böşadi`:"Windows tozaladi, ortiqça qism deyarli yöq ekan",squeeze:o.bytes>10*M?`${o.name} siqildi, ${size(o.bytes)} böşadi`:`${o.name}: içida qaytaradigan böş joy yöq ekan`,uninstall:`${o.name} öçirildi`,freeze:`${o.count} ta loyiha muzlatildi`,thaw:`${size(o.bytes)} joyiga qaytdi`,retire:"Muzdagi nusxa Savatga köçdi",updated:`Çinni ${o.name} ga yangilandi`}[o.what]
-  const lines=[...(o.news||[])]
-  if(o.what==="clean"&&o.count)lines.push("Joy Savatdan butunlay öçirilgaç böşaydi.")
-  if(o.what==="freeze"&&o.count)lines.push(`Asli Savatda turibdi. Uni butunlay öçirsangiz, ${size(o.bytes)} joy böşaydi.`)
-  if(o.what==="thaw"&&o.count)lines.push(`${o.name}. Zip nusxasi Savatda turibdi.`)
-  if(o.what==="uninstall"&&o.count)lines.push(o.left?`Undan ${o.left} ta papka qolgan. Keraksizini Savatga köçiring.`:"Qoldiq topilmadi.")
-  else if(o.left)lines.push(`${o.left} ta band yoki yangilangan fayl joyida qoldi.`)
-  for(const f of o.failed.slice(0,5))lines.push(`${f.name}: ${f.reason}.`)
-  if(o.failed.length>5)lines.push(`Yana ${o.failed.length-5} tasi bajarilmadi.`)
+  const t={clean:T`${size(o.bytes)} Savatga köçdi`,restore:T`${size(o.bytes)} joyiga qaytdi`,erase:T`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?T`Windows tozaladi, ${size(o.bytes)} böşadi`:T`Windows tozaladi, ortiqça qism deyarli yöq ekan`,squeeze:o.bytes>10*M?T`${tr(o.name)} siqildi, ${size(o.bytes)} böşadi`:T`${tr(o.name)}: içida qaytaradigan böş joy yöq ekan`,uninstall:T`${o.name} öçirildi`,freeze:T`${o.count} ta loyiha muzlatildi`,thaw:T`${size(o.bytes)} joyiga qaytdi`,retire:T`Muzdagi nusxa Savatga köçdi`,updated:T`Çinni ${o.name} ga yangilandi`}[o.what]
+  const lines=(o.news||[]).map(tr)
+  if(o.what==="clean"&&o.count)lines.push(T`Joy Savatdan butunlay öçirilgaç böşaydi.`)
+  if(o.what==="freeze"&&o.count)lines.push(T`Asli Savatda turibdi. Uni butunlay öçirsangiz, ${size(o.bytes)} joy böşaydi.`)
+  if(o.what==="thaw"&&o.count)lines.push(T`${o.name}. Zip nusxasi Savatda turibdi.`)
+  if(o.what==="uninstall"&&o.count)lines.push(o.left?T`Undan ${o.left} ta papka qolgan. Keraksizini Savatga köçiring.`:T`Qoldiq topilmadi.`)
+  else if(o.left)lines.push(T`${o.left} ta band yoki yangilangan fayl joyida qoldi.`)
+  for(const f of o.failed.slice(0,5))lines.push(`${tr(f.name)}: ${tr(f.reason)}.`)
+  if(o.failed.length>5)lines.push(T`Yana ${o.failed.length-5} tasi bajarilmadi.`)
   const fresh=told!==JSON.stringify(o);told=JSON.stringify(o)
-  return el("div",{class:"said"+(fresh?" new":""),role:"status"},el("div",{},el("b",{},o.count?t:"Bajarilmadi"),lines.map(l=>el("p",{},l))),
-    ["clean","freeze"].includes(o.what)&&o.count&&view!=="basket"?el("button",{class:"go",onclick:()=>go("basket")},"Savatni oçiş"):null,
-    el("button",{class:"plain",onclick:()=>post("/done")},"Tuşunarli"))
+  return el("div",{class:"said"+(fresh?" new":""),role:"status"},el("div",{},el("b",{},o.count?t:T`Bajarilmadi`),lines.map(l=>el("p",{},l))),
+    ["clean","freeze"].includes(o.what)&&o.count&&view!=="basket"?el("button",{class:"go",onclick:()=>go("basket")},T`Savatni oçiş`):null,
+    el("button",{class:"plain",onclick:()=>post("/done")},T`Tuşunarli`))
 }
 
 // What has lain in the basket for a month still fills the disk. It goes only when the person says so.
 function overdue(){
   if(!state.remind)return null
   const a=state.basket.filter(b=>state.overdue.includes(b.id));if(!a.length)return null
-  return el("div",{class:"said",role:"status"},el("div",{},el("b",{},`${size(sum(a))} Savatda 30 kundan beri turibdi`),el("p",{},`${a.length} ta narsa. Butunlay öçirilsa, joyi böşaydi.`),view==="basket"?null:el("button",{class:"words",onclick:()=>go("basket")},"Körib çiqiş")),
-    el("button",{class:"go",onclick:()=>erase(a)},"Öçiriş…"),el("button",{class:"plain",title:"Bir haftadan keyin yana eslatadi",onclick:()=>post("/later")},"Keyinroq"))
+  return el("div",{class:"said",role:"status"},el("div",{},el("b",{},T`${size(sum(a))} Savatda 30 kundan beri turibdi`),el("p",{},T`${a.length} ta narsa. Butunlay öçirilsa, joyi böşaydi.`),view==="basket"?null:el("button",{class:"words",onclick:()=>go("basket")},T`Körib çiqiş`)),
+    el("button",{class:"go",onclick:()=>erase(a)},T`Öçiriş…`),el("button",{class:"plain",title:T`Bir haftadan keyin yana eslatadi`,onclick:()=>post("/later")},T`Keyinroq`))
 }
 
 // The ring stands on the left, words and buttons beside it.
@@ -501,25 +524,25 @@ function home(...inside){
   return el("div",{class:"home"},el("div",{class:"stage"},ring.box,ring.keys),el("div",{class:"card"},...inside))
 }
 function drawStart(){
-  return home(el("h2",{},`${state.drive} diskini tozalaymiz`),
-    el("p",{},"Avval faqat qarab çiqadi, heç narsaga tegmaydi. Nimani tozalaşni keyin özingiz tasdiqlaysiz."),
-    said(),overdue(),el("button",{class:"go",onclick:()=>post("/scan")},"Birinçi tekşiruv"))
+  return home(el("h2",{},T`${state.drive} diskini tozalaymiz`),
+    el("p",{},T`Avval faqat qarab çiqadi, heç narsaga tegmaydi. Nimani tozalaşni keyin özingiz tasdiqlaysiz.`),
+    said(),overdue(),el("button",{class:"go",onclick:()=>post("/scan")},T`Birinçi tekşiruv`))
 }
 
 function trend(){
   const d=state.days||[];if(d.length<2)return null
   const last=d.at(-1),from=d.find(x=>(new Date(last.date)-new Date(x.date))<=8*864e5),diff=from.free-last.free
   if(from===last||diff<G)return null
-  return ` ${date(from.date)}dan beri böş joy ${size(diff)} kamaydi.`
+  return T` ${date(from.date)}dan beri böş joy ${size(diff)} kamaydi.`
 }
 
 // How the disk is doing, out of 100, from three things the person can check: room, leftovers and the pace of filling.
 function marks(free=state.free,waste=null){
   const f=state.history?.fill,held=v=>Math.max(0,Math.min(1,v)),pace=f?.known?(f.days<0?1:held(f.days/60)):null
   if(waste===null)waste=leftovers()
-  const parts=[{name:"Böş joy",most:60,got:60*held(free/state.total/.2),text:"Diskning beşdan biri böş bölsa, töla ball"},
-    {name:"Keraksiz narsalar",most:25,got:25*(1-held(waste/state.total/.08)),text:waste>50*M?`${size(waste)} yiğilib turibdi`:"Deyarli yöq"}]
-  if(pace!==null)parts.push({name:"Töliş tezligi",most:15,got:15*pace,text:f.days<0?"Disk tölib borayotgani yöq":f.days>60?"Ikki oydan köpga yetadi":`Şu tezlikda ${Math.max(1,f.days)} kunga yetadi`})
+  const parts=[{name:T`Böş joy`,most:60,got:60*held(free/state.total/.2),text:T`Diskning beşdan biri böş bölsa, töla ball`},
+    {name:T`Keraksiz narsalar`,most:25,got:25*(1-held(waste/state.total/.08)),text:waste>50*M?T`${size(waste)} yiğilib turibdi`:T`Deyarli yöq`}]
+  if(pace!==null)parts.push({name:T`Töliş tezligi`,most:15,got:15*pace,text:f.days<0?T`Disk tölib borayotgani yöq`:f.days>60?T`Ikki oydan köpga yetadi`:T`Şu tezlikda ${Math.max(1,f.days)} kunga yetadi`})
   return{sum:Math.round(100*parts.reduce((n,p)=>n+p.got,0)/parts.reduce((n,p)=>n+p.most,0)),parts}
 }
 const spare=()=>sum(state.items.filter(i=>i.ticked&&!i.open)),oldWindows=()=>sum((state.hints||[]).filter(h=>["bin","old","update"].includes(h.id)))
@@ -527,19 +550,19 @@ const leftovers=()=>spare()+sum(state.basket)+oldWindows()
 // The one thing that would lift it most.
 function nextStep(){
   const now=marks().sum,all=leftovers(),then=n=>marks(state.free+n,all-Math.min(all,n)).sum
-  const ways=[{n:sum(state.basket),text:"Savatni böşating",go:"basket"},{n:spare(),text:"Keraksizini tozalang va Savatni böşating",go:"junk"},{n:oldWindows(),text:"Windows qoldiqlarini tozalang",go:"windows"},{n:extra(),text:"Bir xil fayllarni kamaytiring",go:"copies"}].filter(w=>w.n>0)
+  const ways=[{n:sum(state.basket),text:T`Savatni böşating`,go:"basket"},{n:spare(),text:T`Keraksizini tozalang va Savatni böşating`,go:"junk"},{n:oldWindows(),text:T`Windows qoldiqlarini tozalang`,go:"windows"},{n:extra(),text:T`Bir xil fayllarni kamaytiring`,go:"copies"}].filter(w=>w.n>0)
   const best=ways.sort((a,b)=>b.n-a.n)[0]
   if(best&&then(best.n)>now)return{...best,to:then(best.n)}
-  return now<90&&sum(of("large"))>G?{text:"Katta fayllarni körib çiqing",go:"large"}:null
+  return now<90&&sum(of("large"))>G?{text:T`Katta fayllarni körib çiqing`,go:"large"}:null
 }
 let why=false
 function drawScore(){
   const s=marks(),step=nextStep(),tone=s.sum>=80?"--r6":s.sum>=50?"--mark":"--r3"
   return el("div",{class:"score"},
-    el("button",{class:"top","aria-expanded":String(why),title:"Baho nimadan iborat",onclick:()=>{why=!why;draw()}},el("span",{},"Disk bahosi"),el("b",{},String(s.sum)),el("small",{},"/ 100"),sign("go")),
+    el("button",{class:"top","aria-expanded":String(why),title:T`Baho nimadan iborat`,onclick:()=>{why=!why;draw()}},el("span",{},T`Disk bahosi`),el("b",{},String(s.sum)),el("small",{},"/ 100"),sign("go")),
     el("div",{class:"beads","aria-hidden":"true"},Array.from({length:25},(_,i)=>el("i",{style:`--i:${i}`+(i<Math.round(s.sum/4)?`;background:var(${tone})`:"")}))),
     why?s.parts.map(p=>el("p",{class:"part"},el("b",{},p.name),el("span",{},`${Math.round(p.got)} / ${p.most}`),el("small",{},p.text))):null,
-    step?el("button",{class:"words",onclick:()=>go(step.go)},step.text+(step.to?`: ${s.sum} dan ${step.to} ga çiqadi`:"")):el("p",{class:"part"},"Hozir qiladigan iş yöq, disk yaxşi holatda."))
+    step?el("button",{class:"words",onclick:()=>go(step.go)},step.text+(step.to?T`: ${s.sum} dan ${step.to} ga çiqadi`:"")):el("p",{class:"part"},T`Hozir qiladigan iş yöq, disk yaxşi holatda.`))
 }
 
 // After erasing: the disk before and after, and what came free written with the very dots that left.
@@ -576,7 +599,7 @@ const final=(()=>{
       dot(x+(tx-x)*e+arc,y+(ty-y)*e,z+(points.step*.42-z)*e,e>.55?fresh:gone)
     })
     const say=held((t-.9)/.5);c.globalAlpha=say;c.textAlign="center";c.textBaseline="middle"
-    for(const[side,name,n]of[[-1,"Oldin",was],[1,"Keyin",is]]){
+    for(const[side,name,n]of[[-1,T`Oldin`,was],[1,T`Keyin`,is]]){
       c.fillStyle=v("--ink");c.font=`600 ${R*.34}px "Segoe UI Variable Display","Segoe UI",sans-serif`;c.fillText(Math.round(100*n)+"%",W/2+side*apart,Y-R*.03)
       c.fillStyle=v("--soft");c.font='13px "Segoe UI Variable Text","Segoe UI",sans-serif';c.fillText(name,W/2+side*apart,Y+R*.27)
     }
@@ -586,7 +609,7 @@ const final=(()=>{
   matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>{if(!frame)paint()})
   function play(o){
     now=o;const k=JSON.stringify(o);if(k!==key){key=k;started=performance.now()}
-    canvas.setAttribute("aria-label",`${size(o.bytes)} böşadi. Oldin diskning ${Math.round(100*(1-o.before/state.total))} foizi band edi, hozir ${Math.round(100*(1-o.after/state.total))} foizi`)
+    canvas.setAttribute("aria-label",T`${size(o.bytes)} böşadi. Oldin diskning ${Math.round(100*(1-o.before/state.total))} foizi band edi, hozir ${Math.round(100*(1-o.after/state.total))} foizi`)
     if(!frame)frame=requestAnimationFrame(paint)
     return box
   }
@@ -597,27 +620,27 @@ const worth=o=>o?.what==="erase"&&o.count&&o.after-o.before>=100*M&&(view==="all
 function drawResult(o){
   const f=state.history?.fill,was=marks(o.before,leftovers()+o.bytes).sum,is=marks().sum,days=f?.known&&f.rate>0?Math.floor(o.bytes/f.rate):0,step=nextStep()
   const line=(name,value,note)=>el("div",{class:"row"},el("div",{class:"t"},el("b",{},name),note?el("span",{},note):null),el("div",{class:"n"},value))
-  return el("div",{class:"home"},el("div",{class:"stage"},final.play(o)),el("div",{class:"card"},el("h2",{},"Diskda joy oçildi"),
-    el("p",{},`${o.count} ta narsa butunlay öçirildi.`),
-    line("Böş joy",`${size(o.before)} → ${size(o.after)}`),state.scanned?line("Disk bahosi",`${was} → ${is}`):null,
-    days?line("Zaxira",`+${days} kun`,`Kuniga ${size(f.rate)} ketayotganiga qarab`):null,
-    line("Bu joyga siğadi",`${Math.floor(o.bytes/(4*M)).toLocaleString("ru")} ta surat`,"Biri 4 MB deb olinganda"),
-    o.freed>o.bytes?line("Çinni jami böşatgan",size(o.freed)):null,
-    o.failed.slice(0,3).map(x=>el("p",{class:"warned"},`${x.name}: ${x.reason}.`)),
-    el("button",{class:"go",onclick:()=>{view="all";post("/done")}},"Tayyor"),
+  return el("div",{class:"home"},el("div",{class:"stage"},final.play(o)),el("div",{class:"card"},el("h2",{},T`Diskda joy oçildi`),
+    el("p",{},T`${o.count} ta narsa butunlay öçirildi.`),
+    line(T`Böş joy`,`${size(o.before)} → ${size(o.after)}`),state.scanned?line(T`Disk bahosi`,`${was} → ${is}`):null,
+    days?line(T`Zaxira`,T`+${days} kun`,T`Kuniga ${size(f.rate)} ketayotganiga qarab`):null,
+    line(T`Bu joyga siğadi`,T`${Math.floor(o.bytes/(4*M)).toLocaleString(LANG==="en"?"en":"ru")} ta surat`,T`Biri 4 MB deb olinganda`),
+    o.freed>o.bytes?line(T`Çinni jami böşatgan`,size(o.freed)):null,
+    o.failed.slice(0,3).map(x=>el("p",{class:"warned"},`${tr(x.name)}: ${tr(x.reason)}.`)),
+    el("button",{class:"go",onclick:()=>{view="all";post("/done")}},T`Tayyor`),
     step?el("button",{class:"plain",onclick:()=>{post("/done");go(step.go)}},step.text):null))
 }
 
 function drawAll(){
   const c=chosen("all"),w=sum(state.hints||[]),full=sum(state.basket)
-  const line=(id,n)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},n?size(n):"Toza"),sign("go"))
+  const line=(id,n)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},n?size(n):T`Toza`),sign("go"))
   const more=trend()
-  return home(said(),overdue(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},"böş")),
-    el("p",{},c.length?`${c.length} ta keraksiz narsa topildi, ularni olsa böladi. `:full?"Tozalangan narsalar Savatda, joyi hali böşamagan. ":"Bexatar tozalanadigan narsa qolmadi. ",more?more.trim()+" ":null,el("button",{class:"words",onclick:()=>post("/scan")},"Qayta tekşiriş")),
+  return home(said(),overdue(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},T`böş`)),
+    el("p",{},c.length?T`${c.length} ta keraksiz narsa topildi, ularni olsa böladi. `:full?T`Tozalangan narsalar Savatda, joyi hali böşamagan. `:T`Bexatar tozalanadigan narsa qolmadi. `,more?more.trim()+" ":null,el("button",{class:"words",onclick:()=>post("/scan")},T`Qayta tekşiriş`)),
     drawScore(),line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),line("large",sum(of("large"))),line("windows",w),
-    c.length?el("button",{class:"go",onclick:()=>clean("all")},`Tozalaş (${size(sum(c))})`):null,
-    full?el("button",{class:c.length?"plain":"go",onclick:()=>erase(state.basket)},`Savatni böşatiş (${size(full)})…`):null,
-    c.length?el("small",{class:"sub"},"Avval Savatga köçadi, u yerdan qaytarsa böladi."):null)
+    c.length?el("button",{class:"go",onclick:()=>clean("all")},T`Tozalaş (${size(sum(c))})`):null,
+    full?el("button",{class:c.length?"plain":"go",onclick:()=>erase(state.basket)},T`Savatni böşatiş (${size(full)})…`):null,
+    c.length?el("small",{class:"sub"},T`Avval Savatga köçadi, u yerdan qaytarsa böladi.`):null)
 }
 
 function drawSettings(){
@@ -625,32 +648,34 @@ function drawSettings(){
     el("input",{type:"checkbox",class:"switch",role:"switch",checked:on,onchange:async e=>{e.target.disabled=true;await post(to,{on:e.target.checked})}}))
   const r=state.release,now=state.looking==="now"
   return[head(s.name,s.about),el("div",{class:"sheet"},
-    line("update","Yangi versiyani tekşiriş","Çinni oçilganda GitHubdan yangi versiya bor-yöqligini söraydi. Fayllaringiz va kompyuteringiz haqida heç narsa yubormaydi",state.updates,"/updates"),
-    el("div",{class:"row"},el("div",{class:"t"},el("b",{},r?`Yangi versiya: ${r.version}`:`Çinni ${state.version}`),
-      r?[el("span",{},`Sizda ${state.version}. Yuklanadi: ${size(r.size)}`),...(r.news||[]).map(n=>el("span",{},n))]:el("span",{class:state.looking==="failed"?"warn":null},now?"Tekşirilmoqda":state.looking==="failed"?"GitHubga ulanib bölmadi":state.looking==="done"?"Eng yangi versiya":"Hali tekşirilmagan")),
-      r?el("button",{class:"go",onclick:()=>post("/update")},"Yangilaş"):el("button",{class:"plain",disabled:now,onclick:()=>post("/look")},"Hozir tekşiriş")),
-    line("watch","Haftalik tekşiruv","Haftada bir tekşiradi, keraksiz fayl yiğilsa, disk tölsa yoki Savatda biror narsa bir oydan köp tursa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi",state.watch,"/watch"),
-    line("slow","Soat yonidagi belgi","Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab",state.tray,"/tray"),
-    state.trayAt==="hidden"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},"Belgi ^ ostida turibdi"),el("span",{},"Soat yonidagi ^ ni bossangiz körinadi. Doim körinib turişi uçun uni soat yoniga surib qöying yoki Windows sozlamasida “Çinni”ni yoqing (Другие значки в области уведомлений)")),el("button",{class:"plain",onclick:()=>post("/open",{what:"taskbar"})},"Windows sozlamasi")):null,
-    state.trayAt==="missing"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},"Belgi hozir işlamayapti"),el("span",{class:"warn"},"Yoqilgan, lekin Windowsda körinmadi")),el("button",{class:"plain",onclick:e=>{e.target.disabled=true;post("/tray",{on:true})}},"Qayta yoqiş")):null)]
+    line("update",T`Yangi versiyani tekşiriş`,T`Çinni oçilganda GitHubdan yangi versiya bor-yöqligini söraydi. Fayllaringiz va kompyuteringiz haqida heç narsa yubormaydi`,state.updates,"/updates"),
+    el("div",{class:"row"},el("div",{class:"t"},el("b",{},r?T`Yangi versiya: ${r.version}`:T`Çinni ${state.version}`),
+      r?[el("span",{},T`Sizda ${state.version}. Yuklanadi: ${size(r.size)}`),...(r.news||[]).map(n=>el("span",{},n))]:el("span",{class:state.looking==="failed"?"warn":null},now?T`Tekşirilmoqda`:state.looking==="failed"?T`GitHubga ulanib bölmadi`:state.looking==="done"?T`Eng yangi versiya`:T`Hali tekşirilmagan`)),
+      r?el("button",{class:"go",onclick:()=>post("/update")},T`Yangilaş`):el("button",{class:"plain",disabled:now,onclick:()=>post("/look")},T`Hozir tekşiriş`)),
+    line("watch",T`Haftalik tekşiruv`,T`Haftada bir tekşiradi, keraksiz fayl yiğilsa, disk tölsa yoki Savatda biror narsa bir oydan köp tursa xabar beradi. Körib tasdiqlaysiz, özi heç narsa öçirmaydi`,state.watch,"/watch"),
+    line("slow",T`Soat yonidagi belgi`,T`Bossangiz, kompyuter nega sekinlaşganini aytadi: xotira, protsessor yoki disk, va qaysi dastur sabab`,state.tray,"/tray"),
+    el("div",{class:"row"},sign("language"),el("div",{class:"t"},el("b",{},T`Til`),el("span",{},T`Yozuv va til. Soat yonidagi belgi va xabarlar ham şu tilda böladi`)),
+      el("select",{class:"plain","aria-label":T`Til`,onchange:async e=>{if(await post("/language",{what:e.target.value})){location.hash="settings";location.reload()}}},[["uz","Oʻzbekcha"],["uz-yangi","Özbekça (ş, ç, ö, ğ)"],["ru","Русский"],["en","English"]].map(([v,n])=>el("option",{value:v,selected:v===LANG?"":null,"data-own":""},n)))),
+    state.trayAt==="hidden"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},T`Belgi ^ ostida turibdi`),el("span",{},T`Soat yonidagi ^ ni bossangiz körinadi. Doim körinib turişi uçun uni soat yoniga surib qöying yoki Windows sozlamasida “Çinni”ni yoqing (Другие значки в области уведомлений)`)),el("button",{class:"plain",onclick:()=>post("/open",{what:"taskbar"})},T`Windows sozlamasi`)):null,
+    state.trayAt==="missing"?el("div",{class:"row"},el("div",{class:"t"},el("b",{},T`Belgi hozir işlamayapti`),el("span",{class:"warn"},T`Yoqilgan, lekin Windowsda körinmadi`)),el("button",{class:"plain",onclick:e=>{e.target.disabled=true;post("/tray",{on:true})}},T`Qayta yoqiş`)):null)]
 }
 
 async function clean(s){
   const c=chosen(s),mine=s==="copies"||s==="alike"?0:c.filter(i=>i.verdict==="review").length
-  if(await confirmed(`${size(sum(c))} Savatga köçirilsinmi?`,`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),"Savatga köçiriş")){
+  if(await confirmed(T`${size(sum(c))} Savatga köçirilsinmi?`,T`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?T` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),T`Savatga köçiriş`)){
     if(s!=="all")for(const n of dust.seen([...document.querySelectorAll(".row input:checked:not(.switch)")].map(i=>i.closest(".row").querySelector(".n"))))dust.pour(n,nav("basket"),24,"--r3",{time:760})
     post("/clean",{ids:c.map(i=>i.id)})
   }
 }
 async function erase(a){
   const ice=a.filter(x=>x.ice).length
-  if(await confirmed(`${size(sum(a))} butunlay öçirilsinmi?`,`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`+(ice?` Şundan ${ice} tasi muzlatilgan loyihaning asli: uning zip nusxasi yagona bölib qoladi.`:""),"Butunlay öçiriş"))post("/erase",{ids:a.map(x=>x.id)})
+  if(await confirmed(T`${size(sum(a))} butunlay öçirilsinmi?`,T`${a.length} ta narsa qaytarib bölmaydigan qilib öçiriladi. Windows Savatidagi va boşqa fayllaringizga tegilmaydi.`+(ice?T` Şundan ${ice} tasi muzlatilgan loyihaning asli: uning zip nusxasi yagona bölib qoladi.`:""),T`Butunlay öçiriş`))post("/erase",{ids:a.map(x=>x.id)})
 }
 
 function foot(s){
   const c=chosen(s)
-  return el("footer",{},el("div",{},el("b",{},c.length?size(sum(c))+" tanlandi":"Heç narsa tanlanmagan"),el("span",{},c.length?`${c.length} ta, avval Savatga köçadi`:"Kerak emaslarini belgilang")),
-    el("button",{class:"go",disabled:!c.length,onclick:()=>clean(s)},"Tozalaş"))
+  return el("footer",{},el("div",{},el("b",{},c.length?T`${size(sum(c))} tanlandi`:T`Heç narsa tanlanmagan`),el("span",{},c.length?T`${c.length} ta, avval Savatga köçadi`:T`Kerak emaslarini belgilang`)),
+    el("button",{class:"go",disabled:!c.length,onclick:()=>clean(s)},T`Tozalaş`))
 }
 
 function drawSection(s){
@@ -658,41 +683,41 @@ function drawSection(s){
   for(const i of items)groups.has(i.group)?groups.get(i.group).push(i):groups.set(i.group,[i])
   const sheet=el("div",{class:"sheet"})
   for(const[g,a]of groups){
-    sheet.append(el("div",{class:"group"},el("span",{},g),el("span",{},size(sum(a)))))
+    sheet.append(el("div",{class:"group"},el("span",{},tr(g)),el("span",{},size(sum(a)))))
     for(const i of a)sheet.append(el("label",{class:"row"},
       el("input",{type:"checkbox",checked:ticked(i),disabled:i.open,onchange:e=>{ticks.set(i.id,e.target.checked);drawNav();document.querySelector("footer").replaceWith(foot(s))}}),
-      el("div",{class:"t"},el("b",{title:i.path},i.name),el("span",{class:i.open?"warn":null},i.note)),
+      el("div",{class:"t"},el("b",{title:i.path},nameOf(i)),el("span",{class:i.open?"warn":null},tr(i.note))),
       el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
-      el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))))
+      el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))))
   }
-  if(!items.length)sheet.append(el("div",{class:"empty"},el("b",{},"Toza"),"Bu yerda tozalaydigan narsa topilmadi."))
+  if(!items.length)sheet.append(el("div",{class:"empty"},el("b",{},T`Toza`),T`Bu yerda tozalaydigan narsa topilmadi.`))
   return[head(sections[s].name,sections[s].about),sheet,foot(s)]
 }
 
 function drawApps(){
   const s=sections.apps,apps=state.apps
   if(state.remains?.length){
-    return[head(state.leftBy+" qoldiqlari","Dastur öçirilgan, bu papkalar undan qolgan. Içida sozlama va saqlangan maʼlumotlar bölişi mumkin. ",el("button",{class:"words",onclick:()=>post("/keep")},"Hammasi qolsin")),
+    return[head(T`${state.leftBy} qoldiqlari`,T`Dastur öçirilgan, bu papkalar undan qolgan. Içida sozlama va saqlangan maʼlumotlar bölişi mumkin. `,el("button",{class:"words",onclick:()=>post("/keep")},T`Hammasi qolsin`)),
       el("div",{class:"sheet"},state.remains.map(i=>el("label",{class:"row"},
         el("input",{type:"checkbox",checked:ticked(i),onchange:e=>{ticks.set(i.id,e.target.checked);document.querySelector("footer").replaceWith(foot("apps"))}}),
-        el("div",{class:"t"},el("b",{},i.name),el("span",{class:i.ticked?null:"warn"},i.note)),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
-        el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))))),foot("apps")]
+        el("div",{class:"t"},el("b",{},i.name),el("span",{class:i.ticked?null:"warn"},tr(i.note))),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
+        el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))))),foot("apps")]
   }
-  if(!apps)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Röyxat hali olinmagan"),"Örnatilgan dasturlar hajmiga qarab tartiblanadi.",el("br"),el("button",{class:"go",onclick:()=>post("/apps")},"Dasturlarni körsatiş")))]
+  if(!apps)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Röyxat hali olinmagan`),T`Örnatilgan dasturlar hajmiga qarab tartiblanadi.`,el("br"),el("button",{class:"go",onclick:()=>post("/apps")},T`Dasturlarni körsatiş`)))]
   const sheet=el("div",{class:"sheet"})
   const fill=()=>{
     const f=filter.trim().toLowerCase(),found=apps.filter(a=>(a.name+" "+a.publisher).toLowerCase().includes(f))
     const row=a=>el("div",{class:"row"},el("div",{class:"t"},el("b",{title:a.name},a.name),el("span",{},[a.publisher,a.version].filter(Boolean).join(", "))),
       el("div",{class:"n"},a.size?size(a.size):"",/^\d{8}$/.test(a.since)?el("small",{},date(a.since.replace(/(....)(..)(..)/,"$1-$2-$3"))):null),
-      a.removable?el("button",{class:"plain",onclick:async()=>{if(await confirmed(`${a.name} öçirilsinmi?`,(a.shared?"Boşqa dasturlar busiz işlamay qolişi mumkin. ":"")+"Dasturning öz öçirgiçi oçiladi, u yerda tasdiqlaysiz. Dasturni Savatdan qaytarib bölmaydi, kerak bölsa qayta örnatiladi.","Öçirgiçni oçiş")){filter="";post("/uninstall",{what:a.id})}}},"Öçiriş…")
-        :el("button",{class:"plain",onclick:()=>post("/open",{what:"apps"})},"Sozlamalarda oçiş"))
+      a.removable?el("button",{class:"plain",onclick:async()=>{if(await confirmed(T`${a.name} öçirilsinmi?`,(a.shared?T`Boşqa dasturlar busiz işlamay qolişi mumkin. `:"")+T`Dasturning öz öçirgiçi oçiladi, u yerda tasdiqlaysiz. Dasturni Savatdan qaytarib bölmaydi, kerak bölsa qayta örnatiladi.`,T`Öçirgiçni oçiş`)){filter="";post("/uninstall",{what:a.id})}}},T`Öçiriş…`)
+        :el("button",{class:"plain",onclick:()=>post("/open",{what:"apps"})},T`Sozlamalarda oçiş`))
     const own=found.filter(a=>!a.shared),shared=found.filter(a=>a.shared)
-    sheet.replaceChildren(...own.map(row),...(shared.length?[el("div",{class:"group"},"Boşqa dasturlarga kerak bölişi mumkin")]:[]),...shared.map(row),
-      ...(found.length?[]:[el("div",{class:"empty"},el("b",{},"Topilmadi"),f?"Boşqa nom bilan qidirib köring.":"Örnatilgan dastur körinmadi.")]))
+    sheet.replaceChildren(...own.map(row),...(shared.length?[el("div",{class:"group"},T`Boşqa dasturlarga kerak bölişi mumkin`)]:[]),...shared.map(row),
+      ...(found.length?[]:[el("div",{class:"empty"},el("b",{},T`Topilmadi`),f?T`Boşqa nom bilan qidirib köring.`:T`Örnatilgan dastur körinmadi.`)]))
   }
   fill()
-  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/apps")},"Röyxatni yangilaş")),
-    el("input",{class:"find",type:"search",placeholder:"Dastur nomi","aria-label":"Dastur qidiriş",value:filter,oninput:e=>{filter=e.target.value;fill()}}),sheet]
+  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/apps")},T`Röyxatni yangilaş`)),
+    el("input",{class:"find",type:"search",placeholder:T`Dastur nomi`,"aria-label":T`Dastur qidiriş`,value:filter,oninput:e=>{filter=e.target.value;fill()}}),sheet]
 }
 
 // What starts together with Windows. Asked anew at each opening: it changes with every installed program.
@@ -704,78 +729,78 @@ function drawStartup(){
   const flip=async(r,box)=>{
     for(const b of document.querySelectorAll(".sheet .switch"))b.disabled=true
     refused=null
-    let a={ok:false,why:"Özgarmadi, qayta urinib köring"}
+    let a={ok:false,why:T`Özgarmadi, qayta urinib köring`}
     try{const q=await fetch("/startup",{method:"POST",headers:{"X-Chinni":key},body:JSON.stringify({what:r.id,on:box.checked})});if(q.ok)a=await q.json()}catch{}
     if(!a.ok)refused={id:r.id,why:a.why}
     loadStarters()
   }
   const row=r=>{
-    const more=[r.dead?"Fayli yöq, dastur öçirilganga öxşaydi":r.note,r.fixed?"Taşkilot sozlamasi boşqaradi":r.admin?"Hamma foydalanuvçi uçun, Windows ruxsat söraydi":""].filter(Boolean).join(". ")
-    return el("label",{class:"row"},el("div",{class:"t"},el("b",{title:r.path||r.name},r.name),r.keep?el("span",{class:"warn"},"Yoniq qolgani maʼqul. "+more):more?el("span",{},more):null,refused?.id===r.id?el("span",{class:"warn"},refused.why):null),
-      el("div",{class:"n"},r.memory?size(r.memory):"",r.memory?el("small",{},"hozir xotirada"):null),
+    const more=[r.dead?T`Fayli yöq, dastur öçirilganga öxşaydi`:tr(r.note||""),r.fixed?T`Taşkilot sozlamasi boşqaradi`:r.admin?T`Hamma foydalanuvçi uçun, Windows ruxsat söraydi`:""].filter(Boolean).join(". ")
+    return el("label",{class:"row"},el("div",{class:"t"},el("b",{title:r.path||r.name},tr(r.name)),r.keep?el("span",{class:"warn"},T`Yoniq qolgani maʼqul. `+more):more?el("span",{},more):null,refused?.id===r.id?el("span",{class:"warn"},tr(refused.why)):null),
+      el("div",{class:"n"},r.memory?size(r.memory):"",r.memory?el("small",{},T`hozir xotirada`):null),
       el("input",{type:"checkbox",class:"switch",role:"switch","aria-label":r.name,checked:r.on,disabled:r.fixed,onchange:e=>flip(r,e.target)}))
   }
   const on=list.filter(r=>r.on),off=list.filter(r=>!r.on),used=new Map(on.map(r=>[r.path||r.id,r.memory])),all=[...used.values()].reduce((n,x)=>n+x,0)
-  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/open",{what:"startup"})},"Windows sozlamasi")),
-    el("div",{class:"sheet"},on.length?el("div",{class:"group"},el("span",{},`Windows bilan yonadi: ${on.length} ta`),all?el("span",{},`xotirada ${size(all)}`):null):null,on.map(row),
-      off.length?el("div",{class:"group"},el("span",{},`Öçirib qöyilgan: ${off.length} ta`)):null,off.map(row),
-      list.length?null:el("div",{class:"empty"},el("b",{},"Heç narsa yöq"),"Windows bilan birga yonadigan dastur topilmadi."))]
+  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/open",{what:"startup"})},T`Windows sozlamasi`)),
+    el("div",{class:"sheet"},on.length?el("div",{class:"group"},el("span",{},T`Windows bilan yonadi: ${on.length} ta`),all?el("span",{},T`xotirada ${size(all)}`):null):null,on.map(row),
+      off.length?el("div",{class:"group"},el("span",{},T`Öçirib qöyilgan: ${off.length} ta`)):null,off.map(row),
+      list.length?null:el("div",{class:"empty"},el("b",{},T`Heç narsa yöq`),T`Windows bilan birga yonadigan dastur topilmadi.`))]
 }
 
 function drawWindows(){
   return[head(sections.windows.name,sections.windows.about),el("div",{class:"sheet"},(state.hints||[]).map(h=>el("div",{class:"row"},
-    el("div",{class:"t"},el("b",{},h.name),el("span",{},h.note),h.command?el("code",{},h.command):null),el("div",{class:"n"},h.size?size(h.size):""),
-    h.run?.startsWith("siq:")?el("button",{class:"plain",onclick:async()=>{if(await confirmed(`${h.name} siqilsinmi?`,"WSL va Docker töxtatiladi: ulardagi oçiq oyna va jarayonlar yopiladi, saqlanmagan işingiz bölsa, avval saqlang. Diskdagi fayllar öçmaydi. Bu uzoq ketişi mumkin, tugagaç Dockerni özingiz qayta oçasiz.","Siqiş"))post("/tool",{what:h.run})}},h.label)
-    :h.run?el("button",{class:"plain",onclick:async()=>{if(await confirmed("Windows eski qismlarini tozalasinmi?","Windows administrator ruxsatini söraydi. Eski qismlar darhol va qaytarib bölmaydigan qilib öçadi, bu uzoq ketişi mumkin. Fayllaringiz va dasturlaringizga tegilmaydi.","Tozalatiş"))post("/tool",{what:h.run})}},h.label):null,
-    h.action?el("button",{class:"plain",onclick:()=>post("/open",{what:h.action})},h.label):null)))]
+    el("div",{class:"t"},el("b",{},tr(h.name)),el("span",{},tr(h.note)),h.command?el("code",{},h.command):null),el("div",{class:"n"},h.size?size(h.size):""),
+    h.run?.startsWith("siq:")?el("button",{class:"plain",onclick:async()=>{if(await confirmed(T`${tr(h.name)} siqilsinmi?`,T`WSL va Docker töxtatiladi: ulardagi oçiq oyna va jarayonlar yopiladi, saqlanmagan işingiz bölsa, avval saqlang. Diskdagi fayllar öçmaydi. Bu uzoq ketişi mumkin, tugagaç Dockerni özingiz qayta oçasiz.`,T`Siqiş`))post("/tool",{what:h.run})}},tr(h.label))
+    :h.run?el("button",{class:"plain",onclick:async()=>{if(await confirmed(T`Windows eski qismlarini tozalasinmi?`,T`Windows administrator ruxsatini söraydi. Eski qismlar darhol va qaytarib bölmaydigan qilib öçadi, bu uzoq ketişi mumkin. Fayllaringiz va dasturlaringizga tegilmaydi.`,T`Tozalatiş`))post("/tool",{what:h.run})}},tr(h.label)):null,
+    h.action?el("button",{class:"plain",onclick:()=>post("/open",{what:h.action})},tr(h.label)):null)))]
 }
 
 function drawBasket(){
   const b=state.basket,all=sum(b)
   return[head(sections.basket.name,sections.basket.about),el("div",{class:"sheet"},b.length?b.map(x=>el("div",{class:"row"},
-      el("div",{class:"t"},el("b",{},x.name),el("span",{},x.path),x.ice?el("span",{},"Muzlatilgan. Zip nusxasi butunligi tekşirilib, keyin öçiriladi"):null),el("div",{class:"n"},size(x.size),el("small",{},date(x.when))),
-      el("button",{class:"plain",onclick:()=>post("/restore",{ids:[x.id]})},"Qaytariş"),el("button",{class:"plain",onclick:()=>erase([x])},"Öçiriş…")))
-    :el("div",{class:"empty"},el("b",{},"Savat böş"),"Tozalangan narsalar avval şu yerga tuşadi.")),
-    b.length?el("footer",{},el("div",{},el("b",{},size(all)+" Savatda turibdi"),el("span",{},"Joyi hali böşamagan")),el("button",{class:"go",onclick:()=>erase(b)},"Hammasini öçiriş…")):null]
+      el("div",{class:"t"},el("b",{},tr(x.name)),el("span",{},x.path),x.ice?el("span",{},T`Muzlatilgan. Zip nusxasi butunligi tekşirilib, keyin öçiriladi`):null),el("div",{class:"n"},size(x.size),el("small",{},date(x.when))),
+      el("button",{class:"plain",onclick:()=>post("/restore",{ids:[x.id]})},T`Qaytariş`),el("button",{class:"plain",onclick:()=>erase([x])},T`Öçiriş…`)))
+    :el("div",{class:"empty"},el("b",{},T`Savat böş`),T`Tozalangan narsalar avval şu yerga tuşadi.`)),
+    b.length?el("footer",{},el("div",{},el("b",{},T`${size(all)} Savatda turibdi`),el("span",{},T`Joyi hali böşamagan`)),el("button",{class:"go",onclick:()=>erase(b)},T`Hammasini öçiriş…`)):null]
 }
 
 function drawCopies(){
   const s=sections.copies,sets=state.copies
-  if(!sets)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Bir xil fayllar hali qidirilmagan"),"Foydalanuvçi papkangiz va boşqa içki disklar (masalan, D) qaraladi. Fayllar köp bölsa, biroz vaqt ketadi.",el("br"),el("button",{class:"go",onclick:()=>post("/copies")},"Qidiriş")))]
+  if(!sets)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Bir xil fayllar hali qidirilmagan`),T`Foydalanuvçi papkangiz va boşqa içki disklar (masalan, D) qaraladi. Fayllar köp bölsa, biroz vaqt ketadi.`,el("br"),el("button",{class:"go",onclick:()=>post("/copies")},T`Qidiriş`)))]
   const sheet=el("div",{class:"sheet"})
   // One of each set always stays: the last box left empty cannot be ticked.
   const fix=()=>{for(const g of sheet.querySelectorAll("[data-set]")){const b=[...g.querySelectorAll("input")],free=b.filter(x=>!x.checked);for(const x of b)x.disabled=!x.checked&&free.length===1}
     drawNav();document.querySelector("footer")?.replaceWith(foot("copies"))}
   sets.forEach(c=>{
-    const g=el("div",{"data-set":""},el("div",{class:"group"},el("span",{},`${c.files.length} ta bir xil fayl`),el("span",{},`ortiqçasi ${size(c.size*(c.files.length-1))}`)))
+    const g=el("div",{"data-set":""},el("div",{class:"group"},el("span",{},T`${c.files.length} ta bir xil fayl`),el("span",{},T`ortiqçasi ${size(c.size*(c.files.length-1))}`)))
     c.files.forEach((i,n)=>g.append(el("label",{class:"row"},el("input",{type:"checkbox",checked:ticked(i),onchange:e=>{ticks.set(i.id,e.target.checked);fix()}}),
-      el("div",{class:"t"},el("b",{title:i.path},i.name),el("span",{},(n?"":"Şunisini qoldiriş maʼqul. ")+i.note)),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
-      el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see")))))
+      el("div",{class:"t"},el("b",{title:i.path},i.name),el("span",{},(n?"":T`Şunisini qoldiriş maʼqul. `)+i.note)),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
+      el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see")))))
     sheet.append(g)
   })
-  if(!sets.length)sheet.append(el("div",{class:"empty"},el("b",{},"Bir xil fayl yöq"),"Har bir faylingiz bittadan ekan."))
+  if(!sets.length)sheet.append(el("div",{class:"empty"},el("b",{},T`Bir xil fayl yöq`),T`Har bir faylingiz bittadan ekan.`))
   queueMicrotask(fix)
   const mark=(name,want)=>[el("button",{class:"words",onclick:()=>{for(const c of sets)c.files.forEach((i,n)=>ticks.set(i.id,want(n)));draw()}},name)," · "]
-  return[head(s.name,s.about,el("br"),sets.length?[mark("Ortiqçalarini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/copies")},"Qayta qidiriş")),sheet,foot("copies")]
+  return[head(s.name,s.about,el("br"),sets.length?[mark(T`Ortiqçalarini belgilaş`,n=>n>0),mark(T`Belgilarni oliş`,()=>false)]:null,el("button",{class:"words",onclick:()=>post("/copies")},T`Qayta qidiriş`)),sheet,foot("copies")]
 }
 
 function drawAlike(){
   const s=sections.alike,sets=state.alike
-  if(!sets)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Rasmlar hali soliştirilmagan"),"Foydalanuvçi papkangiz va boşqa içki disklardagi JPG, PNG va WebP rasmlar qaraladi. Rasm köp bölsa, bir neça daqiqa ketişi mumkin. Heç narsa internetga yuborilmaydi.",el("br"),el("button",{class:"go",onclick:()=>post("/alike")},"Qidiriş")))]
+  if(!sets)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Rasmlar hali soliştirilmagan`),T`Foydalanuvçi papkangiz va boşqa içki disklardagi JPG, PNG va WebP rasmlar qaraladi. Rasm köp bölsa, bir neça daqiqa ketişi mumkin. Heç narsa internetga yuborilmaydi.`,el("br"),el("button",{class:"go",onclick:()=>post("/alike")},T`Qidiriş`)))]
   const sheet=el("div",{class:"sheet"})
   const fix=()=>{for(const g of sheet.querySelectorAll("[data-set]")){const b=[...g.querySelectorAll("input")],free=b.filter(x=>!x.checked);for(const x of b)x.disabled=!x.checked&&free.length===1}
     drawNav();document.querySelector("footer")?.replaceWith(foot("alike"))}
   for(const c of sets){
-    const g=el("div",{"data-set":""},el("div",{class:"group"},el("span",{},`${c.files.length} ta öxşaş rasm`),el("span",{},`ortiqçasi ${size(c.spare)}`)))
+    const g=el("div",{"data-set":""},el("div",{class:"group"},el("span",{},T`${c.files.length} ta öxşaş rasm`),el("span",{},T`ortiqçasi ${size(c.spare)}`)))
     g.append(el("div",{class:"photos"},c.files.map((i,n)=>el("figure",{},
-      el("button",{class:"photo",title:i.path,"aria-label":`${i.name}, kattaroq köriş`,onclick:()=>enlarge(c,n)},el("img",{src:link("/photo","&id="+encodeURIComponent(i.id)),loading:"lazy",alt:""})),
-      el("label",{},el("input",{type:"checkbox",checked:ticked(i),onchange:e=>{ticks.set(i.id,e.target.checked);fix()}}),el("span",{},el("b",{},n?size(i.size):size(i.size)+", eng kattasi"),el("small",{},[i.group,date(i.lastUsed)].filter(Boolean).join(", "))))))))
+      el("button",{class:"photo",title:i.path,"aria-label":T`${i.name}, kattaroq köriş`,onclick:()=>enlarge(c,n)},el("img",{src:link("/photo","&id="+encodeURIComponent(i.id)),loading:"lazy",alt:""})),
+      el("label",{},el("input",{type:"checkbox",checked:ticked(i),onchange:e=>{ticks.set(i.id,e.target.checked);fix()}}),el("span",{},el("b",{},n?size(i.size):T`${size(i.size)}, eng kattasi`),el("small",{},[i.group,date(i.lastUsed)].filter(Boolean).join(", "))))))))
     sheet.append(g)
   }
-  if(!sets.length)sheet.append(el("div",{class:"empty"},el("b",{},"Öxşaş rasm yöq"),"Bir xil körinişdagi rasmlar topilmadi."))
+  if(!sets.length)sheet.append(el("div",{class:"empty"},el("b",{},T`Öxşaş rasm yöq`),T`Bir xil körinişdagi rasmlar topilmadi.`))
   queueMicrotask(fix)
   const mark=(name,want)=>[el("button",{class:"words",onclick:()=>{for(const c of sets)c.files.forEach((i,n)=>ticks.set(i.id,want(n)));draw()}},name)," · "]
-  return[head(s.name,s.about,state.unread?` iPhone formatidagi (HEIC) ${state.unread} ta rasm qaralmadi.`:null,el("br"),sets.length?[mark("Eng kattasidan boşqasini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/alike")},"Qayta qidiriş")),sheet,foot("alike")]
+  return[head(s.name,s.about,state.unread?T` iPhone formatidagi (HEIC) ${state.unread} ta rasm qaralmadi.`:null,el("br"),sets.length?[mark(T`Eng kattasidan boşqasini belgilaş`,n=>n>0),mark(T`Belgilarni oliş`,()=>false)]:null,el("button",{class:"words",onclick:()=>post("/alike")},T`Qayta qidiriş`)),sheet,foot("alike")]
 }
 // The pictures of one set, large, one after another: so the difference shows.
 function enlarge(c,n){
@@ -804,62 +829,62 @@ async function seek(){
   fillSearch()
   const now=new Set((answer?.items||[]).map(i=>i.id));for(const[id,b]of had)if(answer&&!now.has(id))dust.scatter(b,16,"--mark")
 }
-const tries=["1 GB dan katta eski videolar","yuklanmalardagi eski arxivlar","eng katta 10 ta fayl","bir yildan beri oçilmagan hujjatlar","oxirgi haftadagi skrinşotlar"]
+const tries=[T`1 GB dan katta eski videolar`,T`yuklanmalardagi eski arxivlar`,T`eng katta 10 ta fayl`,T`bir yildan beri oçilmagan hujjatlar`,T`oxirgi haftadagi skrinşotlar`]
 function fillSearch(){
   const sheet=document.getElementById("found"),asks=document.getElementById("heard");if(!sheet)return
   const a=answer
-  asks.replaceChildren(...(a?a.heard.map(h=>h.dropped?el("s",{title:"Bunday nom topilmadi"},h.text):el("span",{},h.text)):tries.map(t=>el("button",{class:"words",onclick:()=>{asked=t;document.getElementById("q").value=t;seek()}},t))))
-  const to=a&&a.go?el("button",{class:"row",onclick:()=>go(a.go)},sign(a.go),el("div",{class:"t"},el("b",{},`“${sections[a.go].name}” bölimini oçiş`),el("span",{},"Bu savolga şu bölim yaxşiroq javob beradi")),sign("go")):null
+  asks.replaceChildren(...(a?a.heard.map(h=>h.dropped?el("s",{title:T`Bunday nom topilmadi`},h.text):el("span",{},phrase(h.text))):tries.map(t=>el("button",{class:"words",onclick:()=>{asked=t;document.getElementById("q").value=t;seek()}},t))))
+  const to=a&&a.go?el("button",{class:"row",onclick:()=>go(a.go)},sign(a.go),el("div",{class:"t"},el("b",{},T`“${sections[a.go].name}” bölimini oçiş`),el("span",{},T`Bu savolga şu bölim yaxşiroq javob beradi`)),sign("go")):null
   const rows=a?a.items.map(i=>el("label",{class:"row","data-id":i.id},el("input",{type:"checkbox",checked:!i.open&&!!ticks.get(i.id),disabled:i.open,onchange:e=>{ticks.set(i.id,e.target.checked);document.querySelector("footer").replaceWith(foot("search"))}}),
-    el("div",{class:"t"},el("b",{title:i.path},i.name),el("span",{class:i.open?"warn":null},i.note)),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
-    el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see")))):[]
-  if(rows.length)rows.unshift(el("div",{class:"group"},el("span",{},`${a.count} ta topildi`+(a.count>a.items.length?`, birinçi ${a.items.length} tasi`:"")),el("span",{},size(a.bytes))))
-  else if(a&&!to)rows.push(el("div",{class:"empty"},el("b",{},"Topilmadi"),a.heard.some(h=>!h.dropped)?"Şartlardan birini olib taşlab köring.":"Boşqaça aytib köring yoki fayl nomidan bir bölak yozing."))
+    el("div",{class:"t"},el("b",{title:i.path},nameOf(i)),el("span",{class:i.open?"warn":null},tr(i.note))),el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
+    el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see")))):[]
+  if(rows.length)rows.unshift(el("div",{class:"group"},el("span",{},T`${a.count} ta topildi`+(a.count>a.items.length?T`, birinçi ${a.items.length} tasi`:"")),el("span",{},size(a.bytes))))
+  else if(a&&!to)rows.push(el("div",{class:"empty"},el("b",{},T`Topilmadi`),a.heard.some(h=>!h.dropped)?T`Şartlardan birini olib taşlab köring.`:T`Boşqaça aytib köring yoki fayl nomidan bir bölak yozing.`))
   sheet.replaceChildren(...[to,...rows].filter(Boolean));sheet.hidden=!sheet.children.length
   document.querySelector("footer")?.replaceWith(foot("search"))
 }
 function drawSearch(){
   const s=sections.search
-  if(!state.indexed)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Avval fayllar röyxati tuziladi"),"Foydalanuvçi papkangiz va boşqa içki disklar qaraladi. Röyxat faqat xotirada turadi, ilova yopilsa yöqoladi.",el("br"),el("button",{class:"go",onclick:()=>post("/index")},"Röyxatni tuziş")))]
+  if(!state.indexed)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Avval fayllar röyxati tuziladi`),T`Foydalanuvçi papkangiz va boşqa içki disklar qaraladi. Röyxat faqat xotirada turadi, ilova yopilsa yöqoladi.`,el("br"),el("button",{class:"go",onclick:()=>post("/index")},T`Röyxatni tuziş`)))]
   queueMicrotask(()=>{fillSearch();document.getElementById("q")?.focus()})
   let wait
-  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/index")},"Röyxatni yangilaş")),
-    el("div",{class:"asks"},el("input",{class:"find",id:"q",type:"search",maxlength:120,placeholder:"Nimani qidiramiz?","aria-label":"Qidiruv",value:asked,oninput:e=>{asked=e.target.value;clearTimeout(wait);wait=setTimeout(seek,180)}})),
+  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/index")},T`Röyxatni yangilaş`)),
+    el("div",{class:"asks"},el("input",{class:"find",id:"q",type:"search",maxlength:120,placeholder:T`Nimani qidiramiz?`,"aria-label":T`Qidiruv`,value:asked,oninput:e=>{asked=e.target.value;clearTimeout(wait);wait=setTimeout(seek,180)}})),
     el("div",{class:"asks",id:"heard"}),el("div",{class:"sheet",id:"found"}),foot("search")]
 }
 
 function drawAgents(){
-  const s=sections.agents,button=name=>el("button",{class:name==="Qidiriş"?"go":"words",onclick:()=>post("/agents")},name)
-  if(!state.agents)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Nusxalar hali qidirilmagan"),"Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.",el("br"),button("Qidiriş")))]
-  const body=drawSection("agents");body[0]=head(s.name,s.about+" ",button("Qayta qidiriş"));return body
+  const s=sections.agents,button=name=>el("button",{class:state.agents?"words":"go",onclick:()=>post("/agents")},name)
+  if(!state.agents)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Nusxalar hali qidirilmagan`),T`Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.`,el("br"),button(T`Qidiriş`)))]
+  const body=drawSection("agents");body[0]=head(s.name,s.about+" ",button(T`Qayta qidiriş`));return body
 }
 
 function drawFreezer(){
   const s=sections.freezer,cold=state.cold,ice=state.ice||[],sheet=el("div",{class:"sheet"})
-  const see=i=>el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))
-  if(ice.length)sheet.append(el("div",{class:"group"},el("span",{},"Muzda turganlar"),el("span",{},size(ice.reduce((n,i)=>n+i.packed,0)))),...ice.map(i=>el("div",{class:"row"},sign("freezer"),
-    el("div",{class:"t"},el("b",{title:i.from},i.name),el("span",{},i.back?"Loyiha öz joyida turibdi, muzdagi nusxasi ortiqça bölişi mumkin":i.from)),
-    el("div",{class:"n"},size(i.packed),el("small",{},"asli "+size(i.size))),see(i),
-    i.back?el("button",{class:"plain",onclick:()=>post("/retire",{ids:[i.id]})},"Nusxani oliş")
-      :el("button",{class:"plain",onclick:async e=>{const s=e.target.closest(".row").querySelector("svg");if(await confirmed(`${i.name} joyiga qaytarilsinmi?`,`${i.from} papkasi oçiladi, bunga ${size(i.size)} joy ketadi.`,"Qaytariş")){dust.fly(dust.cube(s).map(p=>[p,dust.at(dust.middle())]),"--ice",{time:800,z:2});post("/thaw",{ids:[i.id]})}}},"Qaytariş"))))
-  if(!cold)sheet.append(el("div",{class:"empty"},el("b",{},"Eski loyihalar hali qidirilmagan"),"Barça içki disklardagi, 50 MB dan katta loyihalar qaraladi.",el("br"),el("button",{class:"go",onclick:()=>post("/cold")},"Qidiriş")))
+  const see=i=>el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))
+  if(ice.length)sheet.append(el("div",{class:"group"},el("span",{},T`Muzda turganlar`),el("span",{},size(ice.reduce((n,i)=>n+i.packed,0)))),...ice.map(i=>el("div",{class:"row"},sign("freezer"),
+    el("div",{class:"t"},el("b",{title:i.from},i.name),el("span",{},i.back?T`Loyiha öz joyida turibdi, muzdagi nusxasi ortiqça bölişi mumkin`:i.from)),
+    el("div",{class:"n"},size(i.packed),el("small",{},T`asli ${size(i.size)}`)),see(i),
+    i.back?el("button",{class:"plain",onclick:()=>post("/retire",{ids:[i.id]})},T`Nusxani oliş`)
+      :el("button",{class:"plain",onclick:async e=>{const s=e.target.closest(".row").querySelector("svg");if(await confirmed(T`${i.name} joyiga qaytarilsinmi?`,T`${i.from} papkasi oçiladi, bunga ${size(i.size)} joy ketadi.`,T`Qaytariş`)){dust.fly(dust.cube(s).map(p=>[p,dust.at(dust.middle())]),"--ice",{time:800,z:2});post("/thaw",{ids:[i.id]})}}},T`Qaytariş`))))
+  if(!cold)sheet.append(el("div",{class:"empty"},el("b",{},T`Eski loyihalar hali qidirilmagan`),T`Barça içki disklardagi, 50 MB dan katta loyihalar qaraladi.`,el("br"),el("button",{class:"go",onclick:()=>post("/cold")},T`Qidiriş`)))
   else{
     const can=cold.filter(c=>!c.why),no=cold.filter(c=>c.why)
     const pick=()=>can.filter(c=>ticks.get(c.id))
     const bottom=()=>{
       const c=pick(),free=c.reduce((n,x)=>n+x.size-x.packed,0)
-      return el("footer",{},el("div",{},el("b",{},c.length?`Taxminan ${size(free)} böşaydi`:"Heç narsa tanlanmagan"),el("span",{},c.length?`${c.length} ta loyiha, asli avval Savatga köçadi`:"Hozir kerak bölmagan loyihalarni belgilang")),
+      return el("footer",{},el("div",{},el("b",{},c.length?T`Taxminan ${size(free)} böşaydi`:T`Heç narsa tanlanmagan`),el("span",{},c.length?T`${c.length} ta loyiha, asli avval Savatga köçadi`:T`Hozir kerak bölmagan loyihalarni belgilang`)),
         el("button",{class:"go",disabled:!c.length,onclick:async()=>{
-          if(await confirmed(`${c.length} ta loyiha muzlatilsinmi?`,`${size(sum(c))} siqiladi va asli bilan soliştiriladi, bu biroz vaqt oladi. Asli Savatga köçadi, uni öçirişni keyin özingiz tasdiqlaysiz.`,"Muzlatiş"))post("/freeze",{ids:c.map(x=>x.id)})
-        }},"Muzlatiş"))
+          if(await confirmed(T`${c.length} ta loyiha muzlatilsinmi?`,T`${size(sum(c))} siqiladi va asli bilan soliştiriladi, bu biroz vaqt oladi. Asli Savatga köçadi, uni öçirişni keyin özingiz tasdiqlaysiz.`,T`Muzlatiş`))post("/freeze",{ids:c.map(x=>x.id)})
+        }},T`Muzlatiş`))
     }
     const row=c=>el(c.why?"div":"label",{class:"row"},c.why?null:el("input",{type:"checkbox",checked:!!ticks.get(c.id),onchange:e=>{ticks.set(c.id,e.target.checked);document.querySelector("footer").replaceWith(bottom())}}),
-      el("div",{class:"t"},el("b",{title:c.path},c.name),el("span",{},c.path),c.why?el("span",{class:"warn"},c.why):null),
-      el("div",{class:"n"},size(c.size),el("small",{},c.why?date(c.lastUsed):`${date(c.lastUsed)}, siqilsa ~${size(c.packed)}`)),see(c))
-    if(can.length)sheet.append(el("div",{class:"group"},el("span",{},"Muzlatsa böladi"),el("span",{},size(sum(can)))),...can.map(row))
-    if(no.length)sheet.append(el("div",{class:"group"},"Muzlatib bölmaydi"),...no.map(row))
-    if(!cold.length)sheet.append(el("div",{class:"empty"},el("b",{},"Eski loyiha topilmadi"),"Ikki oydan beri tegilmagan, siqilsa joy böşatadigan loyiha yöq."))
-    return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/cold")},"Qayta qidiriş")),sheet,can.length?bottom():null]
+      el("div",{class:"t"},el("b",{title:c.path},c.name),el("span",{},c.path),c.why?el("span",{class:"warn"},tr(c.why)):null),
+      el("div",{class:"n"},size(c.size),el("small",{},c.why?date(c.lastUsed):T`${date(c.lastUsed)}, siqilsa ~${size(c.packed)}`)),see(c))
+    if(can.length)sheet.append(el("div",{class:"group"},el("span",{},T`Muzlatsa böladi`),el("span",{},size(sum(can)))),...can.map(row))
+    if(no.length)sheet.append(el("div",{class:"group"},T`Muzlatib bölmaydi`),...no.map(row))
+    if(!cold.length)sheet.append(el("div",{class:"empty"},el("b",{},T`Eski loyiha topilmadi`),T`Ikki oydan beri tegilmagan, siqilsa joy böşatadigan loyiha yöq.`))
+    return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/cold")},T`Qayta qidiriş`)),sheet,can.length?bottom():null]
   }
   return[head(s.name,s.about),sheet]
 }
@@ -867,29 +892,29 @@ function drawFreezer(){
 const kun=d=>date(d+"T12:00:00")
 function drawHistory(){
   const s=sections.history,h=state.history
-  const daily=el("label",{class:"row"},sign("watch"),el("div",{class:"t"},el("b",{},"Har kuni özi yozib borsin"),el("span",{},"Kompyuter yonganda kuniga bir marta diskni jimgina öqiydi. Haftalik tekşiruv ham şu bilan yoqiladi")),
+  const daily=el("label",{class:"row"},sign("watch"),el("div",{class:"t"},el("b",{},T`Har kuni özi yozib borsin`),el("span",{},T`Kompyuter yonganda kuniga bir marta diskni jimgina öqiydi. Haftalik tekşiruv ham şu bilan yoqiladi`)),
     el("input",{type:"checkbox",class:"switch",role:"switch",checked:state.watch,onchange:async e=>{e.target.disabled=true;await post("/watch",{on:e.target.checked})}}))
-  if(!h)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Tarix hali boşlanmagan"),"Disk bir marta öqiladi, bir neça daqiqa ketişi mumkin. Oxirgi 30 kun fayllar qaçon paydo bölganidan tiklanadi.",el("br"),el("button",{class:"go",onclick:()=>post("/map")},"Tarixni boşlaş")))]
+  if(!h)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Tarix hali boşlanmagan`),T`Disk bir marta öqiladi, bir neça daqiqa ketişi mumkin. Oxirgi 30 kun fayllar qaçon paydo bölganidan tiklanadi.`,el("br"),el("button",{class:"go",onclick:()=>post("/map")},T`Tarixni boşlaş`)))]
   const f=h.fill,top=h.month.find(x=>x.size>0&&x.names&&!x.name.startsWith("Windows"))
-  const when=!f.known?"Qaçon tölişini aytiş uçun yana bir neça kunlik yozuv kerak.":f.days<0?"Disk hozir tölib borayotgani yöq.":f.days>60?"Şu tezlikda disk ikki oydan keyin ham tölmaydi.":f.days>14?`Kuniga ${size(f.rate)} ketyapti, disk bir neça haftada töladi.`:`Kuniga ${size(f.rate)} ketyapti, disk taxminan ${Math.max(1,f.days)} kunda töladi.`
+  const when=!f.known?T`Qaçon tölişini aytiş uçun yana bir neça kunlik yozuv kerak.`:f.days<0?T`Disk hozir tölib borayotgani yöq.`:f.days>60?T`Şu tezlikda disk ikki oydan keyin ham tölmaydi.`:f.days>14?T`Kuniga ${size(f.rate)} ketyapti, disk bir neça haftada töladi.`:T`Kuniga ${size(f.rate)} ketyapti, disk taxminan ${Math.max(1,f.days)} kunda töladi.`
   const most=Math.max(1,...h.days.map(d=>d.grew)),peak=h.days.findIndex(d=>d.grew===most)
   if(!h.days.some(d=>d.date===picked))picked=null
   const day=h.days.find(d=>d.date===picked),who=day?day.who:h.month
-  const tip=d=>`${kun(d.date)}: ${d.grew?size(d.grew)+" qöşilgan":"sezilarli narsa qöşilmagan"}`
-  const bars=el("div",{class:"days",role:"group","aria-label":"Oxirgi 30 kun"},h.days.map((d,i)=>el("button",{class:d.traced?"old":null,"aria-pressed":String(d.date===picked),"aria-label":tip(d),"data-tip":tip(d),
+  const tip=d=>`${kun(d.date)}: ${d.grew?T`${size(d.grew)} qöşilgan`:T`sezilarli narsa qöşilmagan`}`
+  const bars=el("div",{class:"days",role:"group","aria-label":T`Oxirgi 30 kun`},h.days.map((d,i)=>el("button",{class:d.traced?"old":null,"aria-pressed":String(d.date===picked),"aria-label":tip(d),"data-tip":tip(d),
     onclick:e=>{const b=e.currentTarget.querySelector("i").getBoundingClientRect();picked=picked===d.date?null:d.date;draw()
       if(picked&&d.grew)for(const n of dust.seen(document.querySelectorAll(".row .bar i"),6))dust.pour(b,n,14,"--mark")}},i===peak&&d.grew?el("small",{},size(d.grew)):null,el("i",{style:`--i:${i};height:${d.grew?Math.max(2,100*d.grew/most):0}%`}))))
   const big=Math.max(1,...who.map(x=>Math.abs(x.size)))
-  const line=x=>el("div",{class:"row"},el("div",{class:"t part"},el("b",{},x.name),el("div",{class:"bar"},el("i",{style:`width:${Math.max(.5,100*Math.abs(x.size)/big)}%`+(x.size<0?";opacity:.4":"")}))),
-    el("div",{class:"n"},(x.size>0?"+":"−")+size(Math.abs(x.size)),x.size<0?el("small",{},"böşagan"):null),
-    x.names&&state.mapped?el("button",{class:"plain",onclick:()=>{trail=x.names;level=null;view="map";draw();openMap(x.names)}},"Xaritada"):null)
-  return[head(f.known&&f.days>=0&&f.days<=14?el("h2",{},`Taxminan ${Math.max(1,f.days)} kun qoldi`):top?`Eng köp joyni ${top.name} oldi`:s.name,when+" ",el("button",{class:"words",onclick:()=>post("/map")},"Hozir öqiş")),
+  const line=x=>el("div",{class:"row"},el("div",{class:"t part"},el("b",{},tr(x.name)),el("div",{class:"bar"},el("i",{style:`width:${Math.max(.5,100*Math.abs(x.size)/big)}%`+(x.size<0?";opacity:.4":"")}))),
+    el("div",{class:"n"},(x.size>0?"+":"−")+size(Math.abs(x.size)),x.size<0?el("small",{},T`böşagan`):null),
+    x.names&&state.mapped?el("button",{class:"plain",onclick:()=>{trail=x.names;level=null;view="map";draw();openMap(x.names)}},T`Xaritada`):null)
+  return[head(f.known&&f.days>=0&&f.days<=14?el("h2",{},T`Taxminan ${Math.max(1,f.days)} kun qoldi`):top?T`Eng köp joyni ${tr(top.name)} oldi`:s.name,when+" ",el("button",{class:"words",onclick:()=>post("/map")},T`Hozir öqiş`)),
     el("div",{class:"sheet"},
-      el("div",{class:"chart"},bars,el("div",{class:"ends"},el("span",{},kun(h.days[0].date)),el("span",{},"Bugun")),
-        h.days.some(d=>d.traced)?el("p",{},"Oç ustunlar fayllar paydo bölgan kunga qarab tiklangan: öçirib yuborilgan narsa ularda körinmaydi."):null),
-      el("div",{class:"group"},el("span",{},day?kun(day.date):"Oxirgi 30 kun"),day?el("button",{class:"words",onclick:()=>{picked=null;draw()}},"Hammasini körsatiş"):null),
-      who.length?who.map(line):el("div",{class:"empty"},el("b",{},"Sezilarli özgariş yöq"),"20 MB dan kiçik özgarişlar körsatilmaydi."),
-      el("div",{class:"group"},"Yozib boriş"),daily)]
+      el("div",{class:"chart"},bars,el("div",{class:"ends"},el("span",{},kun(h.days[0].date)),el("span",{},T`Bugun`)),
+        h.days.some(d=>d.traced)?el("p",{},T`Oç ustunlar fayllar paydo bölgan kunga qarab tiklangan: öçirib yuborilgan narsa ularda körinmaydi.`):null),
+      el("div",{class:"group"},el("span",{},day?kun(day.date):T`Oxirgi 30 kun`),day?el("button",{class:"words",onclick:()=>{picked=null;draw()}},T`Hammasini körsatiş`):null),
+      who.length?who.map(line):el("div",{class:"empty"},el("b",{},T`Sezilarli özgariş yöq`),T`20 MB dan kiçik özgarişlar körsatilmaydi.`),
+      el("div",{class:"group"},T`Yozib boriş`),daily)]
 }
 
 async function openMap(names,from){
@@ -904,29 +929,29 @@ async function openMap(names,from){
 }
 function drawMap(){
   const s=sections.map
-  if(!state.mapped)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},`${state.drive} diski hali ölçanmagan`),"Butun disk bir marta öqib çiqiladi, bir neça daqiqa ketişi mumkin.",el("br"),el("button",{class:"go",onclick:()=>post("/map")},"Diskni ölçaş")))]
+  if(!state.mapped)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`${state.drive} diski hali ölçanmagan`),T`Butun disk bir marta öqib çiqiladi, bir neça daqiqa ketişi mumkin.`,el("br"),el("button",{class:"go",onclick:()=>post("/map")},T`Diskni ölçaş`)))]
   if(!level)return[head(s.name,s.about)]
   const crumbs=el("div",{class:"crumbs"},[state.drive,...trail].map((n,i)=>[i?"›":null,el("button",{class:"words",onclick:()=>openMap(trail.slice(0,i))},n)]))
   const biggest=Math.max(level.parts[0]?.size||1,level.closed,level.rest)
   const line=(p,i)=>{
-    const inner=[el("div",{class:"t part"},el("b",{},p.name),p.note?el("span",{},p.note):null,p.denied?el("span",{},"Bir qismini Windows oçmadi"):null,
+    const inner=[el("div",{class:"t part"},el("b",{},p.name),p.note?el("span",{},tr(p.note)):null,p.denied?el("span",{},T`Bir qismini Windows oçmadi`):null,
         el("div",{class:"bar"},el("i",{style:`width:${Math.max(.5,100*p.size/biggest)}%;background:var(--p${Math.min(3,i)})`}))),
       el("div",{class:"n"},size(p.size),p.grown?el("small",{class:"up"},"+"+size(p.grown)):null)]
-    const clean=p.section?el("button",{class:"plain",onclick:e=>{e.stopPropagation();go(p.section)}},"Tozalaş"):null
-    const see=p.name&&!p.extra?el("button",{class:"see",title:"Papkada körsatiş","aria-label":"Papkada körsatiş",onclick:e=>{e.stopPropagation();post("/show",{what:"map",names:[...trail,p.name]})}},sign("see")):null
+    const clean=p.section?el("button",{class:"plain",onclick:e=>{e.stopPropagation();go(p.section)}},T`Tozalaş`):null
+    const see=p.name&&!p.extra?el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.stopPropagation();post("/show",{what:"map",names:[...trail,p.name]})}},sign("see")):null
     const r=el("div",{class:"row"},el("button",{style:"display:flex;flex:1;gap:16px;align-items:center;min-width:0",disabled:!p.dir,onclick:e=>openMap([...trail,p.name],e.currentTarget.querySelector(".bar i").getBoundingClientRect())},inner),clean,see)
     if(!p.dir)r.querySelector("button").style.opacity=1
     return r
   }
   const rows=level.parts.map(line)
-  if(level.rest)rows.push(line({name:"Boşqa mayda narsalar",size:level.rest,extra:true},3))
-  if(level.closed)rows.push(line({name:"Windows körsatmagan joy",note:"Tizimni tiklaş nuqtalari va boşqa yopiq papkalar",size:level.closed,extra:true},3))
-  return[head(s.name,level.before?`${date(level.before)}da ölçangandan beri ösganlari “+” bilan körsatilgan. `:s.about+" ",el("button",{class:"words",onclick:()=>post("/map")},"Qayta ölçaş"),state.took>4?` Ölçaş ${state.took<90?state.took+" soniya":Math.round(state.took/60)+" daqiqa"} oldi.`:null),
+  if(level.rest)rows.push(line({name:T`Boşqa mayda narsalar`,size:level.rest,extra:true},3))
+  if(level.closed)rows.push(line({name:T`Windows körsatmagan joy`,note:T`Tizimni tiklaş nuqtalari va boşqa yopiq papkalar`,size:level.closed,extra:true},3))
+  return[head(s.name,level.before?T`${date(level.before)}da ölçangandan beri ösganlari “+” bilan körsatilgan. `:s.about+" ",el("button",{class:"words",onclick:()=>post("/map")},T`Qayta ölçaş`),state.took>4?T` Ölçaş ${state.took<90?T`${state.took} soniya`:T`${Math.round(state.took/60)} daqiqa`} oldi.`:null),
     el("div",{class:"said"},el("div",{},crumbs),el("b",{},size(level.size))),el("div",{class:"sheet"},rows)]
 }
 
 function draw(){
-  document.title=view==="all"?"Çinni":sections[view].name+" – Çinni"
+  document.title=view==="all"?T`Çinni`:sections[view].name+T` – Çinni`
   const old=document.querySelector(".sheet")?.scrollTop||0,was=draw.view
   drawNav()
   let body
@@ -961,10 +986,10 @@ ev.addEventListener("busy",e=>{busy=JSON.parse(e.data);if(state&&!document.getEl
 let gone=false
 ev.addEventListener("moved",()=>{
   gone=true;ev.close();window.close()
-  document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},"Çinni yangilandi"),"Yangi versiya boşqa oynada oçildi, bunisini yopsangiz böladi."))
+  document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},T`Çinni yangilandi`),T`Yangi versiya boşqa oynada oçildi, bunisini yopsangiz böladi.`))
 })
 let lost
-ev.onerror=()=>{clearTimeout(lost);lost=setTimeout(()=>{if(!gone&&ev.readyState!==1){document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},"Çinni yopilgan"),"Uni qaytadan oçing."))}},4000)}
+ev.onerror=()=>{clearTimeout(lost);lost=setTimeout(()=>{if(!gone&&ev.readyState!==1){document.body.replaceChildren(el("div",{class:"empty",style:"grid-column:1/3;margin:auto"},el("b",{},T`Çinni yopilgan`),T`Uni qaytadan oçing.`))}},4000)}
 ev.onopen=()=>clearTimeout(lost)
 document.addEventListener("contextmenu",e=>e.preventDefault())
 </script>

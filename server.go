@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"chinni/core"
+	"chinni/til"
 )
 
 //go:embed web/index.html
@@ -183,7 +185,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		switch r.URL.Path {
 		case "/":
-			send("text/html; charset=utf-8", page)
+			send("text/html; charset=utf-8", bytes.Replace(page, []byte("/*TIL*/null"), til.ForPage(), 1))
 		case "/belgi.png":
 			send("image/png", icon)
 		case "/state":
@@ -322,6 +324,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		go s.look()
 	case "/update":
 		ok = s.run("update", s.update)
+	case "/language":
+		m := core.Remember(s.w)
+		m.Language = ask.What
+		if ok = m.Save(s.w) == nil; ok {
+			til.Set(ask.What)
+		}
 	case "/later":
 		m := core.Remember(s.w)
 		m.Later = time.Now()
@@ -353,6 +361,12 @@ func (s *server) state() State {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	release := s.release
+	if release != nil {
+		r := *release
+		r.News, r.NewsRu, r.NewsEn = r.news(), nil, nil
+		release = &r
+	}
 	var indexed *time.Time
 	if s.index != nil {
 		indexed = &s.index.When
@@ -363,7 +377,7 @@ func (s *server) state() State {
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
 		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Alike: s.alike, Unread: s.unread, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed,
-		Overdue: overdue, Remind: len(overdue) > 0 && now.Sub(m.Later) >= core.LaterFor, Updates: !m.NoUpdates, Looking: s.looking, Release: s.release}
+		Overdue: overdue, Remind: len(overdue) > 0 && now.Sub(m.Later) >= core.LaterFor, Updates: !m.NoUpdates, Looking: s.looking, Release: release}
 }
 
 // run starts one thing in the background, unless another is still going.

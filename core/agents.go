@@ -224,13 +224,13 @@ func (c copyOfRepo) inspect() (note string, err error) {
 	if n := strings.TrimSpace(unsent); n != "0" {
 		notes = append(notes, "Serverga yuborilmagan "+n+" ta commiti bor, branç asosiy loyihada qoladi")
 	}
-	return strings.Join(notes, ". "), nil
+	return strings.Join(notes, "\n"), nil
 }
 
 func few(names []string) string {
 	sort.Strings(names)
 	if len(names) > 3 {
-		return strings.Join(names[:3], ", ") + " va yana " + strconv.Itoa(len(names)-3) + " ta"
+		return strings.Join(names[:3], ", ") + ", +" + strconv.Itoa(len(names)-3)
 	}
 	return strings.Join(names, ", ")
 }

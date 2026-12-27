@@ -29,6 +29,7 @@ Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalanga
 - **Windowsning özi:** yangilaniş fayllari, Windows.old, WinSxS, Windows Savati, gibernatsiya. Ularni Çinni emas, Windowsning rasmiy vositalari tozalaydi. Qayta tiklab bölmaydi.
 - **Docker va WSL diski:** bu disklar içidagi fayl öçirilsa ham özi kiçraymaydi. Çinni Linuxdan böş joyini belgilaşni söraydi (`fstrim`), WSL va Dockerni töxtatadi, keyin Windowsning öz funksiyasi (`CompactVirtualDisk`) faqat böş bloklarni qaytaradi. Içidagi fayllarga tegilmaydi, administrator kerak emas. Batareyada işlayotganda boşlanmaydi.
 - **Haftalik tekşiruv** (Sozlamalarda yoqsangiz): kompyuterga kirganda işga tuşib, haftada bir qaraydi. Keraksiz fayl yiğilgan yoki disk tölayotgan bölsa xabar beradi, tozalaşni siz tasdiqlaysiz.
+- **Tört til:** oddiy özbek yozuvi (sh, ch, oʻ), ş ç ö yozuvi, rus va ingliz tillari, Sozlamalarda tanlanadi. Oyna, soat yonidagi belgi va xabarlar bir tilda böladi. Fayllaringizning nomi heç qaçon özgartirilmaydi.
 - **Özi yangilanadi:** Çinni oçilganda yangi versiyani tekşiradi. Bir bosişda yuklab oladi, hajmi va SHA-256 yiğindisini soliştiradi, sinab köradi, keyin yopilib yangisi oçiladi. Fayl mos kelmasa, örnatilmaydi. Yangisi 25 soniyada işga tuşmasa, eskisi joyiga qaytadi.
 - **Savat eslatmasi:** biror narsa Savatda 30 kundan köp tursa eslatadi, “Keyinroq” desangiz bir hafta jim turadi. Özi öçirmaydi, tasdiqlaysiz.
 - **Soat yonidagi belgi** (Sozlamalarda yoqsangiz): bossangiz, kompyuter hozir nega sekin ekanini aytadi: xotira, protsessor, disk yoki batareya tejaş, va qaysi dastur sabab. Heç narsani özi yopmaydi.
@@ -50,3 +51,5 @@ Go kerak (`go.mod` dagi versiya). `scripts/build.sh` tayyor ilovani `dist/Chinni
 Yangi versiya çiqariş: `versiya.json` da raqamni kötarib, yangiliklarni yozing. `main` ga tuşgaç, Windows sinovlaridan ötgan fayl GitHub Releases ga özi qöyiladi va ilovalar uni taklif qiladi. Raqam özgarmasa, heç narsa çiqmaydi.
 
 Soxta papkada sinaş: `CHINNI_SANDBOX=<papka>`. Öçirişni heç qaçon haqiqiy fayllarda sinamang.
+
+Hamma gap kodda bir marta, ş ç ö yozuvida turadi. Tarjimasi `til/sozlar.json` da: `words` oynaniki, `program` dasturniki, `phrases` qidiruvniki. Tarjimasi qolib ketgan gapni `go test ./til` topadi.

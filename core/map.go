@@ -320,6 +320,8 @@ type Memory struct {
 	// NoUpdates: new versions are not looked for. Told is the last one a message spoke of.
 	NoUpdates bool   `json:"noUpdates,omitempty"`
 	Told      string `json:"told,omitempty"`
+	// Language of the app. Empty until the person has chosen one.
+	Language string `json:"language,omitempty"`
 }
 
 func (w Workspace) memory() string { return filepath.Join(w.Own(), "xotira.json") }

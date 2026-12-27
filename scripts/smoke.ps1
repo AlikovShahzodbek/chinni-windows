@@ -201,6 +201,10 @@ foreach ($x in $b) { Must (Flip $x.id $true).ok "yoqildi: $($x.id)" }
 Must (@(Boots | Where-Object on).Count -eq 3 -and -not (Flip 'men:yoq' $false).ok) 'hammasi yana yoniq, yöq narsa rad etildi'
 foreach ($h in 'HKCU', 'HKLM') { Remove-ItemProperty "${h}:\$cv\Run", "${h}:\$cv\Explorer\StartupApproved\Run" -Name ChinniSinov* }
 Remove-Item $yorliq; Remove-ItemProperty "HKCU:\$cv\Explorer\StartupApproved\StartupFolder" -Name ChinniSinov*
+# Til: sahifa tanlangan tilda keladi va tanlov saqlanadi. Boşida oddiy özbek yozuvi.
+function Til { [regex]::Match((Invoke-WebRequest "$base/" -Headers $key).Content, 'const TIL=\{"lang":"([^"]*)"').Groups[1].Value }
+Must ((Til) -eq 'uz') 'boşida oddiy özbek yozuvi'
+foreach ($x in 'en', 'uz-yangi', 'ru') { Ask '/language' @{ what = $x } | Out-Null; Must ((Til) -eq $x) "til: $x" }
 $s = Ask '/map'
 $m = Invoke-RestMethod "$base/map" -Headers $key
 Must ($m.parts[0].name -eq 'Users') 'disk xaritasi'

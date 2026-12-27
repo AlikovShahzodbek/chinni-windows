@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"chinni/til"
 )
 
 // Task is one running process as Windows counts it: everything since it began.
@@ -66,6 +68,14 @@ var called = map[string]string{"msmpeng": "Windows Defender", "mpdefendercoreser
 	"vmmemwsl": "Virtual maşina (WSL, Docker)", "qemu-system-x86_64": "Android emulyatori", "powershell": "PowerShell", "pwsh": "PowerShell"}
 
 var windowsOwn = map[string]bool{"Windows Defender": true, "Windows yangilanişi": true, "Windows qidiruvi": true, "Windows xizmatlari": true, "Windows yadrosi": true, "Siqilgan xotira": true, "Windows oynalari": true, "Provodnik": true, "Windows hisoboti": true}
+
+// Called is the name of a program in the language of the person.
+func Called(name string) string {
+	if windowsOwn[name] || strings.HasPrefix(name, "Virtual ") || strings.HasPrefix(name, "Android ") {
+		return til.Say(name)
+	}
+	return name
+}
 
 // Name is what the row of a process is called.
 func Name(file string) string {
@@ -157,38 +167,38 @@ func Why(l Load) Verdict {
 	}
 	switch {
 	case l.MemTotal > 0 && (l.MemFree < 500*mb || l.Memory > .92):
-		v := Verdict{Cause: "memory", Title: "Xotira tugab qolyapti", Text: "Dasturlarga joy yetmay, Windows diskni xotira örnida işlatyapti.", Top: byMemory}
+		v := Verdict{Cause: "memory", Title: til.Say("Xotira tugab qolyapti"), Text: til.Say("Dasturlarga joy yetmay, Windows diskni xotira örnida işlatyapti."), Top: byMemory}
 		if p := closable(byMemory); p != nil && p.Memory > 300*mb {
-			v.Text = fmt.Sprintf("%s %s olgan. Keraksiz oyna va varaqlarini yopsangiz, yengillaşadi.", p.Name, Size(p.Memory))
+			v.Text = til.Say("{0} {1} olgan. Keraksiz oyna va varaqlarini yopsangiz, yengillaşadi.", Called(p.Name), Size(p.Memory))
 		}
 		if l.Up >= 14 {
-			v.Text += fmt.Sprintf(" Kompyuter %d kundan beri öçirilmagan, qayta yoqiş ham yordam beradi.", l.Up)
+			v.Text += til.Say(" Kompyuter {0} kundan beri öçirilmagan, qayta yoqiş ham yordam beradi.", l.Up)
 		}
 		return v
 	case l.CPU > .85:
-		v := Verdict{Cause: "cpu", Title: "Protsessor band", Text: "Bir neça dastur birga işlayapti.", Top: byCPU}
+		v := Verdict{Cause: "cpu", Title: til.Say("Protsessor band"), Text: til.Say("Bir neça dastur birga işlayapti."), Top: byCPU}
 		if len(byCPU) > 0 && byCPU[0].CPU > .25 {
 			p := byCPU[0]
-			v.Text = fmt.Sprintf("%s uning %s ini işlatyapti.", p.Name, Percent(p.CPU))
+			v.Text = til.Say("{0} uning {1} ini işlatyapti.", Called(p.Name), Percent(p.CPU))
 			v.Text += advice(p)
 		}
 		return v
 	case l.Disk > .9:
-		v := Verdict{Cause: "disk", Title: "Disk band", Text: "Fayllar tinimsiz öqilyapti yoki yozilyapti.", Top: byIO}
+		v := Verdict{Cause: "disk", Title: til.Say("Disk band"), Text: til.Say("Fayllar tinimsiz öqilyapti yoki yozilyapti."), Top: byIO}
 		if len(byIO) > 0 && byIO[0].IO > mb {
-			v.Text = fmt.Sprintf("Eng köp %s işlatyapti, sekundiga %s.", byIO[0].Name, Size(byIO[0].IO)) + advice(byIO[0])
+			v.Text = til.Say("Eng köp {0} işlatyapti, sekundiga {1}.", Called(byIO[0].Name), Size(byIO[0].IO)) + advice(byIO[0])
 		}
 		return v
 	case l.SpaceTotal > 0 && (l.SpaceFree < 5*gb || float64(l.SpaceFree) < .04*float64(l.SpaceTotal)):
-		return Verdict{Cause: "space", Title: "Diskda joy deyarli qolmagan", Text: fmt.Sprintf("Atigi %s böş. Windowsga yangilaniş va vaqtinça fayllar uçun joy kerak.", Size(l.SpaceFree)), Top: byMemory}
+		return Verdict{Cause: "space", Title: til.Say("Diskda joy deyarli qolmagan"), Text: til.Say("Atigi {0} böş. Windowsga yangilaniş va vaqtinça fayllar uçun joy kerak.", Size(l.SpaceFree)), Top: byMemory}
 	case l.Saver:
-		return Verdict{Cause: "saver", Title: "Batareya tejalyapti", Text: "Quvvat tejaş rejimi yoqilgan, Windows kompyuterni ataylab sekinlaştiradi.", Top: byCPU}
+		return Verdict{Cause: "saver", Title: til.Say("Batareya tejalyapti"), Text: til.Say("Quvvat tejaş rejimi yoqilgan, Windows kompyuterni ataylab sekinlaştiradi."), Top: byCPU}
 	case l.Memory > .82 && l.Up >= 14:
-		return Verdict{Cause: "uptime", Title: "Qayta yoqiş vaqti kelgan", Text: fmt.Sprintf("%d kundan beri öçirilmagan, xotiraning %s i band.", l.Up, Percent(l.Memory)), Top: byMemory}
+		return Verdict{Cause: "uptime", Title: til.Say("Qayta yoqiş vaqti kelgan"), Text: til.Say("{0} kundan beri öçirilmagan, xotiraning {1} i band.", l.Up, Percent(l.Memory)), Top: byMemory}
 	}
-	v := Verdict{Cause: "fine", Title: "Hammasi joyida", Text: "Hozir kompyuterni sekinlaştirayotgan narsa yöq.", Top: byMemory}
+	v := Verdict{Cause: "fine", Title: til.Say("Hammasi joyida"), Text: til.Say("Hozir kompyuterni sekinlaştirayotgan narsa yöq."), Top: byMemory}
 	if len(byCPU) > 0 && byCPU[0].CPU > .3 {
-		v.Text = fmt.Sprintf("Eng köp %s işlayapti: protsessorning %s i.", byCPU[0].Name, Percent(byCPU[0].CPU))
+		v.Text = til.Say("Eng köp {0} işlayapti: protsessorning {1} i.", Called(byCPU[0].Name), Percent(byCPU[0].CPU))
 		v.Top = byCPU
 	}
 	return v
@@ -197,24 +207,24 @@ func Why(l Load) Verdict {
 func advice(p Program) string {
 	switch p.Name {
 	case "Windows Defender":
-		return " U fayllarni tekşiryapti, tugagaç özi toxtaydi."
+		return til.Say(" U fayllarni tekşiryapti, tugagaç özi toxtaydi.")
 	case "Windows yangilanişi", "Windows qidiruvi", "Windows hisoboti":
-		return " Bu vaqtinça, tugagaç özi toxtaydi."
+		return til.Say(" Bu vaqtinça, tugagaç özi toxtaydi.")
 	}
 	if p.own {
 		return ""
 	}
-	return " Kerak bölmasa, yopib qöying."
+	return til.Say(" Kerak bölmasa, yopib qöying.")
 }
 
 func Percent(x float64) string { return fmt.Sprintf("%.0f%%", 100*x) }
 
 func Size(n int64) string {
 	if n >= 100*gb {
-		return fmt.Sprintf("%d GB", n/gb)
+		return til.Amount(fmt.Sprintf("%d GB", n/gb))
 	}
 	if n >= gb {
-		return strings.Replace(fmt.Sprintf("%.1f GB", float64(n)/gb), ".", ",", 1)
+		return til.Amount(strings.Replace(fmt.Sprintf("%.1f GB", float64(n)/gb), ".", ",", 1))
 	}
-	return fmt.Sprintf("%.0f MB", float64(n)/mb)
+	return til.Amount(fmt.Sprintf("%.0f MB", float64(n)/mb))
 }
