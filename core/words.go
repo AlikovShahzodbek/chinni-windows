@@ -423,6 +423,9 @@ func Hear(text string, now time.Time) Wish {
 			take(i, 1)
 			w.caches = true
 			said("Keş")
+		case isAny(x, "avtozagruzk avtoyuklash avtoyuklan startup autostart autorun"):
+			take(i, 1)
+			w.Go = "startup"
 		case isAny(x, "dastur ilova programm programma prilojen prilojeniya app apps application uninstall"):
 			take(i, 1)
 			w.Go = "apps"

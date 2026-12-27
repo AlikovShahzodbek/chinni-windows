@@ -85,6 +85,8 @@ func openTool(what string) error {
 		return shellOpen("ms-settings:taskbar", "")
 	case "apps":
 		return shellOpen("ms-settings:appsfeatures", "")
+	case "startup":
+		return shellOpen("ms-settings:startupapps", "")
 	}
 	return errors.New(what)
 }
@@ -324,6 +326,23 @@ func runUninstaller(file, args string, gone, stopped func() bool) error {
 			}
 		}
 		time.Sleep(500 * time.Millisecond)
+	}
+	return nil
+}
+
+// elevatedReg runs reg.exe of Windows as administrator, once the person has agreed.
+func elevatedReg(args string) error {
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+	p, err := execute("runas", filepath.Join(dir, "reg.exe"), args, windows.SW_HIDE)
+	if err != nil {
+		return err
+	}
+	if p != 0 {
+		defer windows.CloseHandle(p)
+		_, _ = windows.WaitForSingleObject(p, 20_000)
 	}
 	return nil
 }

@@ -142,6 +142,7 @@ const shapes={
   freezer:"M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500",
   windows:"M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
   apps:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6",
+  startup:"M12 3v8M7 6.500a8 8 0 1 0 10 0",
   history:"M4 20V11M9 20V5M14 20v-7M19 20V8",
   copies:"M8 8h12v12H8zM16 8V4H4v12h4",
   basket:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
@@ -172,6 +173,7 @@ const sections={
   dev:{name:"Dasturçi axlati",about:"Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar."},
   agents:{name:"AI nusxalari",about:"Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Saqlanmagan işi borlari körsatiladi, lekin tegilmaydi."},
   apps:{name:"Dasturlar",about:"Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi."},
+  startup:{name:"Birga yonadiganlar",about:"Windows yonganda özi oçiladigan dasturlar. Keraksizini öçirsangiz, kompyuter tezroq yonadi. Dasturning özi joyida qoladi, istagan payt qayta yoqasiz."},
   copies:{name:"Bir xil fayllar",about:"Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi."},
   map:{name:"Disk xaritasi",about:"Joyni nima egallaganini körsatadi, heç narsani öçirmaydi. Papkani bosib, içiga kiring."},
   freezer:{name:"Muzlatgich",about:"Ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi, kerak bölsa joyiga qaytaradi. Zip asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi."},
@@ -429,14 +431,14 @@ function confirmed(title,text,yes){
   })
 }
 
-function go(v){view=v;draw();if(v==="map"&&state.mapped)openMap(trail);document.querySelector(".sheet")?.scrollTo(0,0)}
+function go(v){view=v;draw();if(v==="startup")loadStarters();if(v==="map"&&state.mapped)openMap(trail);document.querySelector(".sheet")?.scrollTo(0,0)}
 
 function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),"Çinni"),
-    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
-    state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},`${state.release.version} ga yangilaş`)):null,
+    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("startup"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
+    state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},`${state.release.version} ga yangilaş`)):"",
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
       el("p",{},`${state.drive} diski, hajmi ${size(state.total)}`)))
@@ -687,6 +689,33 @@ function drawApps(){
     el("input",{class:"find",type:"search",placeholder:"Dastur nomi","aria-label":"Dastur qidiriş",value:filter,oninput:e=>{filter=e.target.value;fill()}}),sheet]
 }
 
+// What starts together with Windows. Asked anew at each opening: it changes with every installed program.
+let starters=null,refused=null
+async function loadStarters(){starters=await get("/startup");if(view==="startup"&&!busy)draw()}
+function drawStartup(){
+  const s=sections.startup,list=starters
+  if(!list)return[head(s.name,s.about)]
+  const flip=async(r,box)=>{
+    for(const b of document.querySelectorAll(".sheet .switch"))b.disabled=true
+    refused=null
+    let a={ok:false,why:"Özgarmadi, qayta urinib köring"}
+    try{const q=await fetch("/startup",{method:"POST",headers:{"X-Chinni":key},body:JSON.stringify({what:r.id,on:box.checked})});if(q.ok)a=await q.json()}catch{}
+    if(!a.ok)refused={id:r.id,why:a.why}
+    loadStarters()
+  }
+  const row=r=>{
+    const more=[r.dead?"Fayli yöq, dastur öçirilganga öxşaydi":r.note,r.fixed?"Taşkilot sozlamasi boşqaradi":r.admin?"Hamma foydalanuvçi uçun, Windows ruxsat söraydi":""].filter(Boolean).join(". ")
+    return el("label",{class:"row"},el("div",{class:"t"},el("b",{title:r.path||r.name},r.name),r.keep?el("span",{class:"warn"},"Yoniq qolgani maʼqul. "+more):more?el("span",{},more):null,refused?.id===r.id?el("span",{class:"warn"},refused.why):null),
+      el("div",{class:"n"},r.memory?size(r.memory):"",r.memory?el("small",{},"hozir xotirada"):null),
+      el("input",{type:"checkbox",class:"switch",role:"switch","aria-label":r.name,checked:r.on,disabled:r.fixed,onchange:e=>flip(r,e.target)}))
+  }
+  const on=list.filter(r=>r.on),off=list.filter(r=>!r.on),used=new Map(on.map(r=>[r.path||r.id,r.memory])),all=[...used.values()].reduce((n,x)=>n+x,0)
+  return[head(s.name,s.about+" ",el("button",{class:"words",onclick:()=>post("/open",{what:"startup"})},"Windows sozlamasi")),
+    el("div",{class:"sheet"},on.length?el("div",{class:"group"},el("span",{},`Windows bilan yonadi: ${on.length} ta`),all?el("span",{},`xotirada ${size(all)}`):null):null,on.map(row),
+      off.length?el("div",{class:"group"},el("span",{},`Öçirib qöyilgan: ${off.length} ta`)):null,off.map(row),
+      list.length?null:el("div",{class:"empty"},el("b",{},"Heç narsa yöq"),"Windows bilan birga yonadigan dastur topilmadi."))]
+}
+
 function drawWindows(){
   return[head(sections.windows.name,sections.windows.about),el("div",{class:"sheet"},(state.hints||[]).map(h=>el("div",{class:"row"},
     el("div",{class:"t"},el("b",{},h.name),el("span",{},h.note),h.command?el("code",{},h.command):null),el("div",{class:"n"},h.size?size(h.size):""),
@@ -868,7 +897,7 @@ function draw(){
   let body
   if(busy)body=[drawBusy()]
   else{
-    body=worth(state.outcome)?[drawResult(state.outcome)]:view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
+    body=worth(state.outcome)?[drawResult(state.outcome)]:view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="startup"?drawStartup():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
     if(body.length>1){const o=said(),b=view==="basket"?overdue():null;body.splice(1,0,...[o,b].filter(Boolean))}
   }
   const main=document.getElementById("main")
@@ -889,6 +918,7 @@ async function refresh(){
   draw()
   if(!busy&&view==="map"&&state.mapped&&!level)openMap(trail,before?.busy?.what==="map"?dust.middle():null)
   if(!busy&&view==="search"&&asked)seek()
+  if(!busy&&view==="startup"&&!starters)loadStarters()
 }
 const ev=new EventSource(link("/events"))
 ev.addEventListener("changed",refresh)
