@@ -17,6 +17,8 @@ type Workspace struct {
 	Running func() map[string]bool
 	// Installed lists the programs; false when Windows does not tell.
 	Installed func() ([]App, bool)
+	// Distros lists the Linux systems of WSL.
+	Distros func() []distro
 }
 
 // Live is this PC and this person.
@@ -33,7 +35,7 @@ func Live() (Workspace, error) {
 	}
 	home = longName(home)
 	w := Workspace{Home: home, Local: env("LOCALAPPDATA", filepath.Join(home, "AppData", "Local")),
-		Roaming: env("APPDATA", filepath.Join(home, "AppData", "Roaming")), Running: Running, Installed: installed}
+		Roaming: env("APPDATA", filepath.Join(home, "AppData", "Roaming")), Running: Running, Installed: installed, Distros: registered}
 	w.Drive = filepath.VolumeName(w.Local) + string(filepath.Separator)
 	w.Others = otherDisks(w.Drive)
 	w.Temp = env("TEMP", filepath.Join(w.Local, "Temp"))
@@ -49,7 +51,7 @@ func Sandbox(root string) Workspace {
 	home := filepath.Join(root, "Users", "sinov")
 	local := filepath.Join(home, "AppData", "Local")
 	w := Workspace{Home: home, Local: local, Roaming: filepath.Join(home, "AppData", "Roaming"), Temp: filepath.Join(local, "Temp"),
-		Drive: root, Running: Running, Installed: pretended}
+		Drive: root, Running: Running, Installed: pretended, Distros: pretendedDistros}
 	// A second pretend disk beside the first.
 	if d := filepath.Clean(root) + "-D"; Exists(d) {
 		w.Others = []string{d}
@@ -67,6 +69,16 @@ func pretended() ([]App, bool) {
 		}
 	}
 	return out, ok
+}
+
+func pretendedDistros() []distro {
+	var out []distro
+	for _, d := range registered() {
+		if strings.HasPrefix(d.name, "ChinniSinov") {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // Own is where this app keeps its things.

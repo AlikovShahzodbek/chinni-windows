@@ -446,9 +446,9 @@ function drawNav(){
 
 function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))))}
 
-const doing={update:"Yangi versiya yuklanmoqda",scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
+const doing={update:"Yangi versiya yuklanmoqda",scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",squeeze:"Disk siqilmoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
-  const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool",out=busy.what==="uninstall",renew=busy.what==="update"
+  const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"||busy.what==="squeeze",out=busy.what==="uninstall",renew=busy.what==="update"
   return home(el("h2",{},doing[busy.what]),
     heavy||slow?el("p",{},heavy?"Oynani yopmang.":"Bu uzoq ketişi mumkin, kompyuterni öçirmang."):null,
     out?el("p",{},"Dasturning öz oynasida davom eting, tugagaç qoldiqlarini qidiramiz."):null,
@@ -467,7 +467,7 @@ function tickBusy(){
 let told=""
 function said(){
   const o=state.outcome;if(!o)return null
-  const t={clean:`${size(o.bytes)} Savatga köçdi`,restore:`${size(o.bytes)} joyiga qaytdi`,erase:`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?`Windows tozaladi, ${size(o.bytes)} böşadi`:"Windows tozaladi, ortiqça qism deyarli yöq ekan",uninstall:`${o.name} öçirildi`,freeze:`${o.count} ta loyiha muzlatildi`,thaw:`${size(o.bytes)} joyiga qaytdi`,retire:"Muzdagi nusxa Savatga köçdi",updated:`Çinni ${o.name} ga yangilandi`}[o.what]
+  const t={clean:`${size(o.bytes)} Savatga köçdi`,restore:`${size(o.bytes)} joyiga qaytdi`,erase:`${size(o.bytes)} joy böşadi`,tool:o.bytes>50*M?`Windows tozaladi, ${size(o.bytes)} böşadi`:"Windows tozaladi, ortiqça qism deyarli yöq ekan",squeeze:o.bytes>10*M?`${o.name} siqildi, ${size(o.bytes)} böşadi`:`${o.name}: içida qaytaradigan böş joy yöq ekan`,uninstall:`${o.name} öçirildi`,freeze:`${o.count} ta loyiha muzlatildi`,thaw:`${size(o.bytes)} joyiga qaytdi`,retire:"Muzdagi nusxa Savatga köçdi",updated:`Çinni ${o.name} ga yangilandi`}[o.what]
   const lines=[...(o.news||[])]
   if(o.what==="clean"&&o.count)lines.push("Joy Savatdan butunlay öçirilgaç böşaydi.")
   if(o.what==="freeze"&&o.count)lines.push(`Asli Savatda turibdi. Uni butunlay öçirsangiz, ${size(o.bytes)} joy böşaydi.`)
@@ -719,7 +719,8 @@ function drawStartup(){
 function drawWindows(){
   return[head(sections.windows.name,sections.windows.about),el("div",{class:"sheet"},(state.hints||[]).map(h=>el("div",{class:"row"},
     el("div",{class:"t"},el("b",{},h.name),el("span",{},h.note),h.command?el("code",{},h.command):null),el("div",{class:"n"},h.size?size(h.size):""),
-    h.run?el("button",{class:"plain",onclick:async()=>{if(await confirmed("Windows eski qismlarini tozalasinmi?","Windows administrator ruxsatini söraydi. Eski qismlar darhol va qaytarib bölmaydigan qilib öçadi, bu uzoq ketişi mumkin. Fayllaringiz va dasturlaringizga tegilmaydi.","Tozalatiş"))post("/tool",{what:h.run})}},h.label):null,
+    h.run?.startsWith("siq:")?el("button",{class:"plain",onclick:async()=>{if(await confirmed(`${h.name} siqilsinmi?`,"WSL va Docker töxtatiladi: ulardagi oçiq oyna va jarayonlar yopiladi, saqlanmagan işingiz bölsa, avval saqlang. Diskdagi fayllar öçmaydi. Bu uzoq ketişi mumkin, tugagaç Dockerni özingiz qayta oçasiz.","Siqiş"))post("/tool",{what:h.run})}},h.label)
+    :h.run?el("button",{class:"plain",onclick:async()=>{if(await confirmed("Windows eski qismlarini tozalasinmi?","Windows administrator ruxsatini söraydi. Eski qismlar darhol va qaytarib bölmaydigan qilib öçadi, bu uzoq ketişi mumkin. Fayllaringiz va dasturlaringizga tegilmaydi.","Tozalatiş"))post("/tool",{what:h.run})}},h.label):null,
     h.action?el("button",{class:"plain",onclick:()=>post("/open",{what:h.action})},h.label):null)))]
 }
 

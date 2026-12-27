@@ -145,6 +145,27 @@ Put "$user\AppData\Roaming\Sinov Dasturi\a" 5 3
 $s = Ask '/apps'; $s = Ask '/uninstall' @{ what = $s.apps[0].id }
 Must ($s.outcome.count -eq 0 -and -not $s.remains -and (Test-Path "$user\AppData\Roaming\Sinov Dasturi\a")) "bekor qilingan öçiriş: $($s.outcome.failed[0].reason)"
 Remove-Item $reg
+# Virtual disk: 300 MB yozib öçiriladi, siqilgaç joy qaytişi, qolgan fayl esa butun turişi kerak.
+$vhd = "$local\Docker\wsl\disk\docker_data.vhdx"; New-Item -ItemType Directory -Force (Split-Path $vhd) | Out-Null
+function Dp($lines) { $lines | Set-Content "$root\dp.txt" -Encoding ascii; $o = diskpart /s "$root\dp.txt"; if ($LASTEXITCODE) { throw "XATO diskpart: $o" } }
+$harf = 'T'
+Dp "create vdisk file=`"$vhd`" maximum=2000 type=expandable", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', "assign letter=$harf"
+$big = New-Object byte[] 100MB; (New-Object Random 9).NextBytes($big); 1..3 | ForEach-Object { [IO.File]::WriteAllBytes("${harf}:\$_.bin", $big) }
+[IO.File]::WriteAllBytes("${harf}:\qoladi.bin", $bytes)
+Remove-Item "${harf}:\?.bin"; Optimize-Volume -DriveLetter $harf -ReTrim
+Dp "select vdisk file=`"$vhd`"", 'detach vdisk'
+$oldin = (Get-Item $vhd).Length
+$s = Ask '/scan'; $h = $s.hints | Where-Object id -eq 'siq:docker'
+Must ($oldin -gt 250MB -and $h.size -gt 250MB) "virtual disk topildi: $([int]($oldin / 1MB)) MB"
+$q = [IO.File]::Open($vhd, 'Open', 'Read', 'ReadWrite'); $s = Ask '/tool' @{ what = 'siq:docker' }; $q.Close()
+Must ($s.outcome.count -eq 0 -and (Get-Item $vhd).Length -eq $oldin) "band diskka tegilmadi: $($s.outcome.failed[0].reason)"
+$s = Ask '/tool' @{ what = 'siq:docker' }
+Must ($s.outcome.count -eq 1 -and (Get-Item $vhd).Length -lt 150MB) "siqildi: $([int]((Get-Item $vhd).Length / 1MB)) MB qoldi, $([int]($s.outcome.bytes / 1MB)) MB böşadi $($s.outcome.failed[0].reason)"
+Dp "select vdisk file=`"$vhd`"", 'attach vdisk readonly'; Start-Sleep 3
+$harf2 = (Get-DiskImage $vhd | Get-Disk | Get-Partition | Where-Object DriveLetter).DriveLetter
+Must ((Get-FileHash "${harf2}:\qoladi.bin").Hash -eq (Get-FileHash -InputStream ([IO.MemoryStream]::new($bytes))).Hash) 'disk içidagi fayl butun'
+Dp "select vdisk file=`"$vhd`"", 'detach vdisk'
+Remove-Item (Split-Path (Split-Path $vhd)) -Recurse -Force
 # Windows bilan yonadiganlar: oddiy, hamma uçun va papkadagi yorliq. Belgi Dispetçernikidek yozilişi kerak.
 $cv = 'Software\Microsoft\Windows\CurrentVersion'; $yorliq = "$([Environment]::GetFolderPath('Startup'))\ChinniSinov yorliq.lnk"
 $note = "$env:SystemRoot\System32\notepad.exe"
