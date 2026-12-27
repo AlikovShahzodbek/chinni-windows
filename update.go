@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"chinni/til"
 )
 
 // The app renews itself from the releases of its own repository. The build that has passed the checks on Windows
@@ -33,8 +35,11 @@ var built string
 type Release struct {
 	Version string   `json:"version"`
 	News    []string `json:"news"`
-	Size    int64    `json:"size"`
-	SHA256  string   `json:"sha256"`
+	// The same in Russian and English.
+	NewsRu []string `json:"news_ru,omitempty"`
+	NewsEn []string `json:"news_en,omitempty"`
+	Size   int64    `json:"size"`
+	SHA256 string   `json:"sha256"`
 }
 
 var own = func() Release {
@@ -121,6 +126,24 @@ func fetch(ctx context.Context, from, path string) (*http.Response, error) {
 		return nil, errNet
 	}
 	return a, nil
+}
+
+// news are what is new, in the language of the person.
+func (r Release) news() []string {
+	list := r.News
+	switch {
+	case til.Now() == til.Russian && len(r.NewsRu) > 0:
+		return r.NewsRu
+	case til.Now() == til.English && len(r.NewsEn) > 0:
+		return r.NewsEn
+	case til.Now() == til.Short:
+		return list
+	}
+	out := make([]string, len(list))
+	for i, n := range list {
+		out[i] = til.Plain(n)
+	}
+	return out
 }
 
 // latest tells what the newest published version is.

@@ -11,6 +11,7 @@ import (
 
 	"chinni/core"
 	"chinni/slow"
+	"chinni/til"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -285,8 +286,8 @@ func tray(w core.Workspace, fresh bool) {
 		d := p.icon
 		d.flags, d.infoFlags = d.flags|16, 1|0x10
 		fill := func(to []uint16, s string) { u, _ := windows.UTF16FromString(s); copy(to[:len(to)-1], u) }
-		fill(d.title[:], "Belgi yoqildi")
-		fill(d.info[:], "Soat yonida körinmasa, u yerdagi ^ belgisini bosing. Bosganda kompyuter nega sekinligini aytadi.")
+		fill(d.title[:], til.Say("Belgi yoqildi"))
+		fill(d.info[:], til.Say("Soat yonida körinmasa, u yerdagi ^ belgisini bosing. Bosganda kompyuter nega sekinligini aytadi."))
 		shell32.NewProc("Shell_NotifyIconW").Call(1, uintptr(unsafe.Pointer(&d)))
 	}
 	p.last, _ = slow.Look(w.Drive)
@@ -305,9 +306,9 @@ func tray(w core.Workspace, fresh bool) {
 
 // put adds the icon (0), changes its words (1) or takes it away (2).
 func (p *panel) put(what uintptr) {
-	tip := "Çinni: " + p.verdict.Title
+	tip := til.Say("Çinni: {0}", p.verdict.Title)
 	if !p.ready {
-		tip = "Çinni: kompyuter nega sekin?"
+		tip = til.Say("Çinni: kompyuter nega sekin?")
 	}
 	p.icon.tip = [128]uint16{}
 	u, _ := windows.UTF16FromString(tip)
@@ -334,6 +335,8 @@ func (p *panel) look() {
 		return
 	}
 	was := p.verdict.Title
+	// It may have been changed in the window meanwhile.
+	til.Set(core.Remember(p.w).Language)
 	p.load = slow.Between(p.last, now)
 	p.verdict, p.last, p.ready = slow.Why(p.load), now, true
 	if was != p.verdict.Title {
@@ -399,7 +402,7 @@ func (p *panel) press(button int) {
 func (p *panel) menu() {
 	m := ui(user32, "CreatePopupMenu")
 	for i, s := range []string{"Kompyuter nega sekin?", "Çinnini oçiş", "Belgini yopiş"} {
-		ui(user32, "AppendMenuW", m, 0, uintptr(i+1), uintptr(unsafe.Pointer(text(s))))
+		ui(user32, "AppendMenuW", m, 0, uintptr(i+1), uintptr(unsafe.Pointer(text(til.Say(s)))))
 	}
 	var at struct{ x, y int32 }
 	ui(user32, "GetCursorPos", uintptr(unsafe.Pointer(&at)))
@@ -586,7 +589,7 @@ func (p *panel) draw(dc uintptr, paint bool) int32 {
 	y := p.px(18)
 	title, about := p.verdict.Title, p.verdict.Text
 	if !p.ready {
-		title, about = "Qaralmoqda", "Bir soniya."
+		title, about = til.Say("Qaralmoqda"), til.Say("Bir soniya.")
 	}
 	y += write(title, in(y, p.px(200)), 0, c.ink, wrap) + p.px(4)
 	y += write(about, in(y, p.px(200)), 1, c.soft, wrap) + p.px(14)
@@ -607,11 +610,11 @@ func (p *panel) draw(dc uintptr, paint bool) int32 {
 		y += p.px(15)
 	}
 	l := p.load
-	meter("Protsessor", slow.Percent(l.CPU), l.CPU, l.CPU > .85)
-	meter("Xotira", slow.Size(l.MemFree)+" böş", l.Memory, p.verdict.Cause == "memory")
-	meter("Disk yuklamasi", slow.Percent(l.Disk), l.Disk, l.Disk > .9)
+	meter(til.Say("Protsessor"), slow.Percent(l.CPU), l.CPU, l.CPU > .85)
+	meter(til.Say("Xotira"), til.Say("{0} böş", slow.Size(l.MemFree)), l.Memory, p.verdict.Cause == "memory")
+	meter(til.Say("Disk yuklamasi"), slow.Percent(l.Disk), l.Disk, l.Disk > .9)
 	if l.SpaceTotal > 0 {
-		meter(filepath.VolumeName(p.w.Drive)+" diskida joy", slow.Size(l.SpaceFree)+" böş", 1-float64(l.SpaceFree)/float64(l.SpaceTotal), p.verdict.Cause == "space")
+		meter(til.Say("{0} diskida joy", filepath.VolumeName(p.w.Drive)), til.Say("{0} böş", slow.Size(l.SpaceFree)), 1-float64(l.SpaceFree)/float64(l.SpaceTotal), p.verdict.Cause == "space")
 	}
 	if len(p.verdict.Top) > 0 {
 		y += p.px(2)
@@ -623,14 +626,14 @@ func (p *panel) draw(dc uintptr, paint bool) int32 {
 			case "cpu", "saver":
 				value = slow.Percent(t.CPU)
 			case "disk":
-				value = slow.Size(t.IO) + "/s"
+				value = til.Say("{0}/s", slow.Size(t.IO))
 			}
 			if p.verdict.Cause == "fine" && p.verdict.Top[0].CPU > .3 {
 				value = slow.Percent(t.CPU)
 			}
 			row := in(y, p.px(18))
 			row.right -= p.px(80)
-			write(t.Name, row, 1, c.ink, single|dots)
+			write(slow.Called(t.Name), row, 1, c.ink, single|dots)
 			write(value, in(y, p.px(18)), 1, c.soft, single|right)
 			y += p.px(24)
 		}
@@ -652,7 +655,7 @@ func (p *panel) draw(dc uintptr, paint bool) int32 {
 			}
 		}
 		pill(b, back, p.px(10))
-		write(name, b, 2, ink, single|center|middle)
+		write(til.Say(name), b, 2, ink, single|center|middle)
 	}
 	return y + p.px(36) + p.px(18)
 }

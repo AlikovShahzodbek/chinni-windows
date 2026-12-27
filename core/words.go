@@ -158,7 +158,7 @@ var meanings = [][]string{{"shartnoma", "dogovor", "contract", "kontrakt"}, {"hi
 const (
 	fillers = "fayl file fayli papka papki folder menga mening men meni mne ya u moy moya moe moi moyu my me i find top topib topish ber bering kerak qayerda qayer qani gde where is are was the a an of in on to for with from by va bilan uchun chi and or " +
 		"korsat korsatib pokaji show nayti naydi list hamma barcha vse vsya all every everything kotoriy kotorie which that nimalar qaysi bor bormi edi ekan bolgan bolsa bolgan turgan saqlangan nima what files eng ta dan ga gacha beri ne na v s za po iz ot do k " +
-		"iltimos pojaluysta please there have has i've did disk diskda diskdagi diske kompyuter kompyuterda computer pc"
+		"samiy samaya samoe samie samih iltimos pojaluysta please there have has i've did disk diskda diskdagi diske kompyuter kompyuterda computer pc"
 	removers = "ochir ochirsa ochirsam ochirish udali udalit delete remove tozala tozalash ochist pochist clean"
 	spacers  = "joy joyni mesto space tolib toldi toldir zapolnen full bosha boshat osvobod free yeyapti olgan zanimaet egalla"
 )
@@ -356,7 +356,7 @@ func Hear(text string, now time.Time) Wish {
 			take(i, 1)
 			continue
 		}
-		most := any(i-1, i, "eng samiy samaya samoe samie most") || (i > 1 && t[i-2] == "eng")
+		most := any(i-1, i, "eng samiy samaya samoe samie samih most") || (i > 1 && t[i-2] == "eng")
 		set := func(o order, label string) {
 			w.order = o
 			take(i, 1)
