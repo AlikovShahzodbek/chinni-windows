@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -36,6 +37,10 @@ func TestDisksOfLinuxAndDocker(t *testing.T) {
 	v := Virtuals(w)
 	if len(v) != 2 || v[0].ID != "docker" || len(v[0].Files) != 2 || v[0].Files[0] != data || v[1].ID != "wsl:Ubuntu" {
 		t.Fatalf("%+v", v)
+	}
+	if runtime.GOOS == "windows" {
+		// There it wants a true disk, which scripts/smoke.ps1 brings.
+		return
 	}
 	open := map[string]bool{}
 	w.Running = func() map[string]bool { return open }
