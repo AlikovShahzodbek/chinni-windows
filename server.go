@@ -274,7 +274,11 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		what := r.URL.Path[1:]
 		ok = s.run(what, func() { s.thaw(what, ask.IDs) })
 	case "/tool":
-		ok = ask.What == "parts" && s.run("tool", func() { s.tool(ask.What) })
+		if id, disk := strings.CutPrefix(ask.What, core.Squeezing); disk {
+			ok = s.run("squeeze", func() { s.squeeze(id) })
+		} else {
+			ok = ask.What == "parts" && s.run("tool", func() { s.tool(ask.What) })
+		}
 	case "/restore":
 		ok = s.run("restore", func() { s.restore(ask.IDs) })
 	case "/erase":
@@ -986,5 +990,51 @@ func (s *server) tool(what string) {
 	}
 	s.mu.Lock()
 	s.outcome = &o
+	s.mu.Unlock()
+}
+
+// squeeze shrinks the disk of Linux or Docker.
+func (s *server) squeeze(id string) {
+	o := Outcome{What: "squeeze", Failed: []Failure{}}
+	defer func() {
+		s.mu.Lock()
+		s.outcome = &o
+		s.mu.Unlock()
+	}()
+	name := "Disk"
+	for _, v := range core.Virtuals(s.w) {
+		if v.ID == id {
+			name = v.Name
+		}
+	}
+	// A disk is not rewritten on a battery that may run out.
+	if onBattery() {
+		o.Failed = append(o.Failed, Failure{name, "Avval kompyuterni quvvatga ulang"})
+		return
+	}
+	const whole = 1000
+	s.aim(whole)
+	freed, thorough, err := core.Squeeze(s.w, id, func(path string, share float64) { s.at(path, int64(share*whole), true) })
+	o.Bytes, o.Name = freed, name
+	if err != nil {
+		o.Failed = append(o.Failed, Failure{name, err.Error()})
+	} else {
+		o.Count = 1
+		if !thorough {
+			o.News = []string{"Docker yopiq edi. U oçiq turganda siqilsa, köproq joy böşaşi mumkin."}
+		}
+	}
+	s.mu.Lock()
+	hints := append([]core.Hint{}, s.hints...)
+	s.mu.Unlock()
+	for i := range hints {
+		for _, v := range core.Virtuals(s.w) {
+			if hints[i].ID == core.Squeezing+v.ID {
+				hints[i].Size = v.Size
+			}
+		}
+	}
+	s.mu.Lock()
+	s.hints = hints
 	s.mu.Unlock()
 }

@@ -46,24 +46,21 @@ func Hints(w Workspace, bin int64) []Hint {
 		add(Hint{ID: "sleep", Name: "Gibernatsiya fayli (hiberfil.sys)", Note: "Öçirilsa, gibernatsiya va tez yoqiliş işlamaydi. Terminalni administrator sifatida oçib, şu buyruqni bering:",
 			Size: e.Size, Command: "powercfg /h off"}, 1_000_000_000)
 	}
-	var disks int64
-	docker := size(filepath.Join(w.Local, "Docker", "wsl"))
-	packages := filepath.Join(w.Local, "Packages")
-	list, _ := List(packages)
-	for _, e := range list {
-		if v, err := Stat(filepath.Join(packages, e.Name, "LocalState", "ext4.vhdx")); err == nil {
-			disks += v.Size
-		}
-	}
-	wsl := filepath.Join(w.Local, "wsl")
-	list, _ = List(wsl)
-	for _, e := range list {
-		if v, err := Stat(filepath.Join(wsl, e.Name, "ext4.vhdx")); err == nil {
-			disks += v.Size
-		}
-	}
-	add(Hint{ID: "docker", Name: "Docker diski", Note: "Işlatilmayotgan obraz va keşni Dockerning özi tozalaydi. Volume ichidagi maʼlumotga tegmaydi:", Size: docker, Command: "docker system prune"}, 1_000_000_000)
-	add(Hint{ID: "wsl", Name: "WSL (Linux) diski", Note: "Içida Linuxdagi fayllaringiz bor. Keraksizini Linux içidan öçiring", Size: disks}, 1_000_000_000)
+	out = append(out, virtualHints(w)...)
 	add(Hint{ID: "apps", Name: "Microsoft Store ilovalari", Note: "“Dasturlar” bölimida körinmaydi. Işlatmaydiganlarini Windows sozlamalaridan öçiring", Action: "apps", Label: inSettings}, 0)
+	return out
+}
+
+func virtualHints(w Workspace) []Hint {
+	var out []Hint
+	for _, v := range Virtuals(w) {
+		h := Hint{ID: Squeezing + v.ID, Name: v.Name, Size: v.Size, Run: Squeezing + v.ID, Label: "Siqiş…",
+			Note: "Içidan öçirilgan fayllarning joyi Windowsga özi qaytmaydi. Siqilganda faqat böş joy qaytadi, Linuxdagi fayllaringizga tegilmaydi"}
+		if v.Docker {
+			h.Note = "Içidan öçirilgan obraz va keşning joyi Windowsga özi qaytmaydi. Siqilganda faqat böş joy qaytadi. Köproq joy oçiş uçun avval işlatilmayotganlarini Dockerning özida tozalang, bu volume içidagi maʼlumotga tegmaydi:"
+			h.Command = "docker system prune"
+		}
+		out = append(out, h)
+	}
 	return out
 }
