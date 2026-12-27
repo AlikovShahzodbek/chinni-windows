@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -28,7 +29,7 @@ func TestDisksOfLinuxAndDocker(t *testing.T) {
 	ubuntu := put(220e6, w.Drive, "ubuntu", "ext4.vhdx")
 	put(9e6, w.Drive, "small", "ext4.vhdx")
 	os.MkdirAll(filepath.Join(w.Roaming, "Docker"), 0o755)
-	os.WriteFile(filepath.Join(w.Roaming, "Docker", "settings-store.json"), []byte(`{"CustomWslDistroDir":"`+elsewhere+`"}`), 0o600)
+	os.WriteFile(filepath.Join(w.Roaming, "Docker", "settings-store.json"), []byte(`{"CustomWslDistroDir":"`+strings.ReplaceAll(elsewhere, `\`, `\\`)+`"}`), 0o600)
 	w.Distros = func() []distro {
 		return []distro{{"docker-desktop", filepath.Dir(main), "ext4.vhdx"}, {"Ubuntu", filepath.Dir(ubuntu), "ext4.vhdx"}, {"small", filepath.Join(w.Drive, "small"), "ext4.vhdx"}, {"--evil", filepath.Dir(ubuntu), "ext4.vhdx"}}
 	}
