@@ -79,12 +79,8 @@ type found struct {
 	modified time.Time
 }
 
-// ScanCopies reads the person's folders on every disk. Nothing is changed.
-func ScanCopies(w Workspace, progress Progress) []CopySet {
-	if progress == nil {
-		progress = func(string, int64) {}
-	}
-	bySize := map[int64][]found{}
+// ownFiles goes through what people save themselves, in the home folder and on the other disks. Projects are passed over.
+func (w Workspace) ownFiles(progress Progress, seen func(path string, e Entry)) {
 	var walk func(folder string, top bool)
 	walk = func(folder string, top bool) {
 		list, _ := List(folder)
@@ -104,15 +100,26 @@ func ScanCopies(w Workspace, progress Progress) []CopySet {
 				walk(path, false)
 				continue
 			}
-			ext := strings.ToLower(filepath.Ext(e.Name))
-			if (pictures[ext] && e.Size >= pictureFrom) || (ordinary[ext] && e.Size >= copyFrom) {
-				bySize[e.Size] = append(bySize[e.Size], found{path, e.Size, e.Modified})
-			}
+			seen(path, e)
 		}
 	}
 	for _, r := range append([]string{w.Home}, w.Others...) {
 		walk(r, true)
 	}
+}
+
+// ScanCopies reads the person's folders on every disk. Nothing is changed.
+func ScanCopies(w Workspace, progress Progress) []CopySet {
+	if progress == nil {
+		progress = func(string, int64) {}
+	}
+	bySize := map[int64][]found{}
+	w.ownFiles(progress, func(path string, e Entry) {
+		ext := strings.ToLower(filepath.Ext(e.Name))
+		if (pictures[ext] && e.Size >= pictureFrom) || (ordinary[ext] && e.Size >= copyFrom) {
+			bySize[e.Size] = append(bySize[e.Size], found{path, e.Size, e.Modified})
+		}
+	})
 
 	var groups [][]found
 	for _, g := range bySize {

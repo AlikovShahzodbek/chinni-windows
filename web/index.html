@@ -94,6 +94,9 @@ dialog{border:0;border-radius:8px;padding:24px;max-width:440px;background:var(--
 dialog::backdrop{background:rgba(10,16,30,.45)}dialog[open]{animation:pop .18s ease-out}@keyframes pop{from{opacity:0;scale:.96}}
 dialog h3{margin:0 0 8px;font:600 18px "Segoe UI Variable Display","Segoe UI",sans-serif}dialog p{margin:0 0 20px;color:var(--soft)}
 dialog div{display:flex;justify-content:flex-end;gap:10px}
+.photos{display:flex;flex-wrap:wrap;gap:14px;padding:14px 20px 18px}.photos figure{margin:0;width:176px}.photo{display:block;width:176px;height:132px;border-radius:6px;overflow:hidden;background:var(--hover)}.photo img{width:100%;height:100%;object-fit:contain;display:block}.photo:hover{filter:brightness(1.06)}
+.photos label{display:flex;gap:9px;align-items:flex-start;padding:7px 2px 0;cursor:pointer}.photos b{display:block;font-weight:600;font-size:13px}.photos small{display:block;color:var(--soft);font-size:12px}
+#photo{max-width:min(94vw,1100px);padding:18px}#photo img{display:block;max-width:100%;height:min(68vh,720px);margin:0 auto 12px;object-fit:contain}#photo span{display:block;color:var(--soft);font-size:13px;margin-bottom:14px;overflow-wrap:anywhere}
 .wide{flex:1}
 .chart{padding:26px 20px 14px}.chart p{margin:10px 0 0;color:var(--soft);font-size:12px}
 .days{display:flex;height:150px;border-bottom:1px solid var(--track)}
@@ -113,6 +116,7 @@ dialog div{display:flex;justify-content:flex-end;gap:10px}
 <nav id="nav"></nav>
 <main id="main"></main>
 <dialog id="ask"><h3></h3><p></p><div><button class="plain" value="no">Bekor qiliş</button><button class="go" value="yes"></button></div></dialog>
+<dialog id="photo"><img alt=""><span></span><div><button class="plain">Oldingisi</button><button class="plain">Keyingisi</button><button class="plain">Papkada körsatiş</button><button class="go">Yopiş</button></div></dialog>
 <script>
 "use strict"
 const key=new URLSearchParams(location.search).get("k")
@@ -136,6 +140,7 @@ const shapes={
   junk:"M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5",
   large:"M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   dev:"M14 6l4-3 3 3-3 4M16 8L5 19a1.8 1.8 0 0 1-2.500-2.500L13.500 5.500",
+  alike:"M8 8h12v12H8zM16 8V4H4v12h4M8 17l4-4 3 3 2-2 3 3",
   map:"M12 3v9h9M12 3a9 9 0 1 0 9 9",
   search:"M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500L20 20",
   agents:"M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 9v6M17 9c0 4-10 2-10 6",
@@ -175,6 +180,7 @@ const sections={
   apps:{name:"Dasturlar",about:"Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi."},
   startup:{name:"Birga yonadiganlar",about:"Windows yonganda özi oçiladigan dasturlar. Keraksizini öçirsangiz, kompyuter tezroq yonadi. Dasturning özi joyida qoladi, istagan payt qayta yoqasiz."},
   copies:{name:"Bir xil fayllar",about:"Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi."},
+  alike:{name:"Öxşaş rasmlar",about:"Ketma-ket olingan, kiçraytirilgan yoki messenjerdan qayta kelgan bir xil körinişdagi rasmlar. Ular aynan bir xil emas, rasmni bosib kattaroq köring va özingiz tanlang."},
   map:{name:"Disk xaritasi",about:"Joyni nima egallaganini körsatadi, heç narsani öçirmaydi. Papkani bosib, içiga kiring."},
   freezer:{name:"Muzlatgich",about:"Ikki oydan beri tegilmagan loyihalarni oddiy zip qilib siqadi, kerak bölsa joyiga qaytaradi. Zip asli bilan baytma-bayt soliştirilgandan keyingina asli Savatga köçadi."},
   history:{name:"Disk tarixi",about:"Diskni kunma-kun nima töldirgani. Yozuv faqat şu kompyuterda turadi, heç narsa öçirilmaydi."},
@@ -193,7 +199,7 @@ const ticked=it=>ticks.has(it.id)?ticks.get(it.id):it.ticked
 const of=s=>s==="agents"?state.agents||[]:state.items.filter(i=>i.section===s)
 // What comes free when one of each set stays.
 const extra=()=>(state.copies||[]).reduce((n,c)=>n+c.size*(c.files.length-1),0)
-const chosen=s=>s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="search"?(answer?.items||[]).filter(i=>!i.open&&ticks.get(i.id)):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
+const chosen=s=>s==="alike"?(state.alike||[]).flatMap(c=>c.files).filter(ticked):s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="search"?(answer?.items||[]).filter(i=>!i.open&&ticks.get(i.id)):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
 
 // The disk as 2370 dots, each the same share of it. Dots move only when bytes have: what is cleaned leaves the ring
 // for the orbit of the basket, what is erased from there comes back as free space.
@@ -437,7 +443,7 @@ function drawNav(){
   const low=state.free/state.total<.1
   const row=(id,n)=>el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
   document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),"Çinni"),
-    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("startup"),row("copies",extra()),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
+    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("startup"),row("copies",extra()),row("alike",(state.alike||[]).reduce((n,c)=>n+c.spare,0)),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
     state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},`${state.release.version} ga yangilaş`)):"",
     el("div",{class:"disk"},el("b",{},size(state.free)+" böş"),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
@@ -446,7 +452,7 @@ function drawNav(){
 
 function head(title,text,...more){return el("header",{},el("div",{},typeof title==="string"?el("h2",{},title):title,el("p",{},text,...more.flat(Infinity).filter(Boolean))))}
 
-const doing={update:"Yangi versiya yuklanmoqda",scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",squeeze:"Disk siqilmoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
+const doing={update:"Yangi versiya yuklanmoqda",scan:"Tekşirilmoqda",map:"Disk ölçanmoqda",copies:"Fayllar soliştirilmoqda",alike:"Rasmlar soliştirilmoqda",apps:"Dasturlar röyxati olinmoqda",index:"Fayllar röyxati tuzilmoqda",agents:"Agentlar nusxalari tekşirilmoqda",cold:"Eski loyihalar qidirilmoqda",freeze:"Siqilmoqda va asli bilan soliştirilmoqda",thaw:"Joyiga qaytarilmoqda",retire:"Loyiha bilan soliştirilmoqda",uninstall:"Öçirgiç işlamoqda",tool:"Windows öz qismlarini tozalamoqda",squeeze:"Disk siqilmoqda",clean:"Savatga köçirilmoqda",restore:"Joyiga qaytarilmoqda",erase:"Butunlay öçirilmoqda"}
 function drawBusy(){
   const heavy=["clean","erase","restore","freeze","thaw","retire"].includes(busy.what),slow=busy.what==="tool"||busy.what==="squeeze",out=busy.what==="uninstall",renew=busy.what==="update"
   return home(el("h2",{},doing[busy.what]),
@@ -630,7 +636,7 @@ function drawSettings(){
 }
 
 async function clean(s){
-  const c=chosen(s),mine=s==="copies"?0:c.filter(i=>i.verdict==="review").length
+  const c=chosen(s),mine=s==="copies"||s==="alike"?0:c.filter(i=>i.verdict==="review").length
   if(await confirmed(`${size(sum(c))} Savatga köçirilsinmi?`,`${c.length} ta narsa Çinni Savatiga köçadi, u yerdan qaytarsa böladi.`+(mine?` Şundan ${mine} tasini özingiz tanladingiz, ularga yana bir qarab qöying.`:""),"Savatga köçiriş")){
     if(s!=="all")for(const n of dust.seen([...document.querySelectorAll(".row input:checked:not(.switch)")].map(i=>i.closest(".row").querySelector(".n"))))dust.pour(n,nav("basket"),24,"--r3",{time:760})
     post("/clean",{ids:c.map(i=>i.id)})
@@ -751,6 +757,34 @@ function drawCopies(){
   queueMicrotask(fix)
   const mark=(name,want)=>[el("button",{class:"words",onclick:()=>{for(const c of sets)c.files.forEach((i,n)=>ticks.set(i.id,want(n)));draw()}},name)," · "]
   return[head(s.name,s.about,el("br"),sets.length?[mark("Ortiqçalarini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/copies")},"Qayta qidiriş")),sheet,foot("copies")]
+}
+
+function drawAlike(){
+  const s=sections.alike,sets=state.alike
+  if(!sets)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},"Rasmlar hali soliştirilmagan"),"Foydalanuvçi papkangiz va boşqa içki disklardagi JPG, PNG va WebP rasmlar qaraladi. Rasm köp bölsa, bir neça daqiqa ketişi mumkin. Heç narsa internetga yuborilmaydi.",el("br"),el("button",{class:"go",onclick:()=>post("/alike")},"Qidiriş")))]
+  const sheet=el("div",{class:"sheet"})
+  const fix=()=>{for(const g of sheet.querySelectorAll("[data-set]")){const b=[...g.querySelectorAll("input")],free=b.filter(x=>!x.checked);for(const x of b)x.disabled=!x.checked&&free.length===1}
+    drawNav();document.querySelector("footer")?.replaceWith(foot("alike"))}
+  for(const c of sets){
+    const g=el("div",{"data-set":""},el("div",{class:"group"},el("span",{},`${c.files.length} ta öxşaş rasm`),el("span",{},`ortiqçasi ${size(c.spare)}`)))
+    g.append(el("div",{class:"photos"},c.files.map((i,n)=>el("figure",{},
+      el("button",{class:"photo",title:i.path,"aria-label":`${i.name}, kattaroq köriş`,onclick:()=>enlarge(c,n)},el("img",{src:link("/photo","&id="+encodeURIComponent(i.id)),loading:"lazy",alt:""})),
+      el("label",{},el("input",{type:"checkbox",checked:ticked(i),onchange:e=>{ticks.set(i.id,e.target.checked);fix()}}),el("span",{},el("b",{},n?size(i.size):size(i.size)+", eng kattasi"),el("small",{},[i.group,date(i.lastUsed)].filter(Boolean).join(", "))))))))
+    sheet.append(g)
+  }
+  if(!sets.length)sheet.append(el("div",{class:"empty"},el("b",{},"Öxşaş rasm yöq"),"Bir xil körinişdagi rasmlar topilmadi."))
+  queueMicrotask(fix)
+  const mark=(name,want)=>[el("button",{class:"words",onclick:()=>{for(const c of sets)c.files.forEach((i,n)=>ticks.set(i.id,want(n)));draw()}},name)," · "]
+  return[head(s.name,s.about,state.unread?` iPhone formatidagi (HEIC) ${state.unread} ta rasm qaralmadi.`:null,el("br"),sets.length?[mark("Eng kattasidan boşqasini belgilaş",n=>n>0),mark("Belgilarni oliş",()=>false)]:null,el("button",{class:"words",onclick:()=>post("/alike")},"Qayta qidiriş")),sheet,foot("alike")]
+}
+// The pictures of one set, large, one after another: so the difference shows.
+function enlarge(c,n){
+  const d=document.getElementById("photo"),img=d.querySelector("img"),text=d.querySelector("span"),many=c.files.length
+  const show=k=>{n=(k+many)%many;const i=c.files[n];img.src=link("/photo","&big=1&id="+encodeURIComponent(i.id));img.alt=i.name;text.textContent=`${n+1} / ${many}. ${i.name}, ${i.group}, ${size(i.size)}. ${i.note}`}
+  const[back,on,see,close]=d.querySelectorAll("button")
+  back.onclick=()=>show(n-1);on.onclick=()=>show(n+1);see.onclick=()=>post("/show",{what:c.files[n].id});close.onclick=()=>d.close()
+  d.onkeydown=e=>{if(e.key==="ArrowLeft")show(n-1);if(e.key==="ArrowRight")show(n+1)}
+  show(n);d.showModal();on.focus()
 }
 
 async function seek(){
@@ -898,7 +932,7 @@ function draw(){
   let body
   if(busy)body=[drawBusy()]
   else{
-    body=worth(state.outcome)?[drawResult(state.outcome)]:view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="basket"?drawBasket():view==="apps"?drawApps():view==="startup"?drawStartup():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
+    body=worth(state.outcome)?[drawResult(state.outcome)]:view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="alike"?drawAlike():view==="basket"?drawBasket():view==="apps"?drawApps():view==="startup"?drawStartup():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
     if(body.length>1){const o=said(),b=view==="basket"?overdue():null;body.splice(1,0,...[o,b].filter(Boolean))}
   }
   const main=document.getElementById("main")

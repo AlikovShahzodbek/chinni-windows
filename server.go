@@ -70,6 +70,9 @@ type State struct {
 	Took int `json:"took"`
 	// Copies is null until they have been looked for.
 	Copies []core.CopySet `json:"copies"`
+	// Alike is null until pictures have been compared. Unread are those of a kind that cannot be opened here.
+	Alike  []core.AlikeSet `json:"alike"`
+	Unread int             `json:"unread"`
 	// Apps is null until the programs have been listed.
 	Apps []core.App `json:"apps"`
 	// Remains are what the program LeftBy left, waiting for the person to decide.
@@ -113,6 +116,8 @@ type server struct {
 	mapped  *time.Time
 	took    int
 	copies  []core.CopySet
+	alike   []core.AlikeSet
+	unread  int
 	apps    []core.App
 	remains []core.Item
 	leftBy  string
@@ -183,6 +188,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			send("image/png", icon)
 		case "/state":
 			reply(s.state())
+		case "/photo":
+			s.photo(w, r.URL.Query().Get("id"), r.URL.Query().Get("big") != "")
 		case "/events":
 			s.events(w, r)
 		case "/startup":
@@ -221,6 +228,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			found := core.ScanCopies(s.w, func(p string, n int64) { s.at(p, n, false) })
 			s.mu.Lock()
 			s.copies = found
+			s.mu.Unlock()
+		})
+	case "/alike":
+		ok = s.run("alike", func() {
+			found, unread := core.ScanAlike(s.w, func(p string, n int64) { s.at(p, n, false) }, s.aim)
+			s.mu.Lock()
+			s.alike, s.unread = found, unread
 			s.mu.Unlock()
 		})
 	case "/apps":
@@ -348,7 +362,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed,
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Alike: s.alike, Unread: s.unread, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed,
 		Overdue: overdue, Remind: len(overdue) > 0 && now.Sub(m.Later) >= core.LaterFor, Updates: !m.NoUpdates, Looking: s.looking, Release: s.release}
 }
 
@@ -443,6 +457,9 @@ func (s *server) clean(ids []string) {
 	for _, c := range s.copies {
 		all = append(all, c.Files...)
 	}
+	for _, c := range s.alike {
+		all = append(all, c.Files...)
+	}
 	x := s.index
 	s.mu.Unlock()
 	if x != nil {
@@ -498,6 +515,19 @@ func (s *server) clean(ids []string) {
 			}
 		}
 		s.copies = sets
+	}
+	if s.alike != nil {
+		sets := []core.AlikeSet{}
+		for _, c := range s.alike {
+			if c.Files = left(c.Files); len(c.Files) > 1 {
+				c.Spare = 0
+				for _, f := range c.Files[1:] {
+					c.Spare += f.Size
+				}
+				sets = append(sets, c)
+			}
+		}
+		s.alike = sets
 	}
 	s.mu.Unlock()
 }
@@ -684,8 +714,51 @@ func (s *server) show(id string, names []string) bool {
 			}
 		}
 	}
+	if path == "" {
+		path = s.pictured(id)
+	}
 	s.mu.Unlock()
 	return path != "" && reveal(path) == nil
+}
+
+// pictured gives the file of a picture that stands in the list. The caller holds the lock.
+func (s *server) pictured(id string) string {
+	for _, c := range s.alike {
+		for _, it := range c.Files {
+			if it.ID == id {
+				return it.Path
+			}
+		}
+	}
+	return ""
+}
+
+// opening keeps the number of pictures made small at once in check.
+var opening = make(chan struct{}, 3)
+
+func (s *server) photo(w http.ResponseWriter, id string, big bool) {
+	s.mu.Lock()
+	path := s.pictured(id)
+	s.mu.Unlock()
+	if path == "" {
+		http.Error(w, "", http.StatusNotFound)
+		return
+	}
+	opening <- struct{}{}
+	defer func() { <-opening }()
+	most := 320
+	if big {
+		most = 1400
+	}
+	data, err := core.Preview(path, most)
+	if err != nil {
+		http.Error(w, "", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	// Kept only as long as the window is open.
+	w.Header().Set("Cache-Control", "private, max-age=600")
+	_, _ = w.Write(data)
 }
 
 type Part struct {
@@ -886,7 +959,7 @@ func (s *server) waitUntilClosed() {
 			time.Sleep(2 * time.Second)
 			return
 		}
-		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "apps" && s.busy.What != "cold" && s.busy.What != "agents" && s.busy.What != "index" && s.busy.What != "uninstall"
+		moving := s.busy != nil && s.busy.What != "scan" && s.busy.What != "map" && s.busy.What != "copies" && s.busy.What != "alike" && s.busy.What != "apps" && s.busy.What != "cold" && s.busy.What != "agents" && s.busy.What != "index" && s.busy.What != "uninstall"
 		// The first window may be slow to come.
 		done := len(s.windows) == 0 && !moving && time.Since(s.seen) > 20*time.Second
 		s.mu.Unlock()

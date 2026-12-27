@@ -432,6 +432,9 @@ func Hear(text string, now time.Time) Wish {
 		case isAny(x, "worktree vorktri agent claude cursor codeh"):
 			take(i, 1)
 			w.Go = Agents
+		case isAny(x, "ohshash ohshagan pohoj pohojiy similar"):
+			take(i, 1)
+			w.Go = Alike
 		case isAny(x, "dublikat takroriy duplicate dubl") || (isAny(x, "hil") && any(i-1, i, "bir")):
 			take(i, 1)
 			w.Go = "copies"
