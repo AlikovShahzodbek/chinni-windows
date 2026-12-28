@@ -12,6 +12,14 @@ Halqa bu diskning özi: 2370 nuqta, har biri diskning bir xil bölagi. Tozalanga
 ![Savat böşatilgandan keyin: böşagan joy nuqtalardan yozilgan, yonida disk oldin va keyin](docs/natija.png)
 
 ## Nima qiladi
+Menyuda sakkizta qator bor, yaqin bölimlar bir joyda, sahifa tepasida yonma-yon turadi:
+- **Tozalov:** Keraksiz fayllar, Dasturçi axlati, AI nusxalari, Windowsning özi.
+- **Fayllar:** Katta fayllar, Bir xil fayllar, Öxşaş rasmlar, Muzlatgich.
+- **Dasturlar:** Örnatilgan, Birga yonadiganlar.
+- **Disk:** Disk xaritasi, Disk tarixi.
+- Umumiy, Qidiruv, Savat va Sozlamalar alohida.
+
+Har biri nima qiladi:
 - **Disk bahosi:** 100 ballik bitta son: böş joy (60), keraksiz narsalar (25) va töliş tezligi (15). Yonida bahoni eng köp kötaradigan qadam turadi. Tezlik hali maʼlum bölmasa, qolgan ikkitasidan hisoblanadi.
 - **Natija ekrani:** butunlay öçirgandan keyin disk oldin va keyin qandayligi, neça GB va taxminan neça kunlik joy oçilgani.
 - **Keraksiz fayllar:** Temp, brauzer va ilovalar keşi, xato hisobotlari, qolib ketgan yangilanişlar.

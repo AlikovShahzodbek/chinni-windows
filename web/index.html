@@ -26,8 +26,10 @@ nav button span{flex:1;white-space:nowrap}
 nav small{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:-4px}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 nav svg{color:var(--soft)}nav [aria-current=page] svg,.row>svg{color:var(--mark)}
-nav .fresh{margin-top:auto;background:var(--glaze);color:var(--onglaze);font-weight:600}nav .fresh:hover:not(:disabled){background:var(--glaze);filter:brightness(1.08)}nav .fresh svg{color:inherit}nav .fresh+.disk{margin-top:0}
-.disk{margin-top:auto;padding:12px}
+nav [data-id=settings]{margin-top:auto}nav .fresh{margin-top:6px;background:var(--glaze);color:var(--onglaze);font-weight:600}nav .fresh:hover:not(:disabled){background:var(--glaze);filter:brightness(1.08)}nav .fresh svg{color:inherit}
+.disk{padding:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 0 14px -12px;flex:none}.tabs button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:5px;position:relative;color:var(--soft);white-space:nowrap}.tabs button:hover{background:var(--hover)}
+.tabs [aria-current=page]{color:var(--ink);font-weight:600}.tabs [aria-current=page]::after{content:"";position:absolute;left:12px;right:12px;bottom:2px;height:3px;border-radius:2px;background:var(--mark)}.tabs small{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums}
 .disk b{font-weight:600}.disk p{margin:0;color:var(--soft);font-size:12px}
 .bar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin:7px 0}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--mark)}
@@ -75,7 +77,7 @@ select.plain{color:var(--ink);cursor:pointer;height:36px;padding:0 10px}select.p
 .card .path{font-size:12px;height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .said{box-shadow:none;background:var(--hover);padding:12px 14px;flex-wrap:wrap;gap:8px}.card .said>div{flex-basis:100%}.card .said button{width:auto;margin:0!important;flex:1}
 .switch{appearance:none;width:40px!important;height:20px!important;border-radius:10px;border:1px solid var(--soft);position:relative;transition:background .15s}.switch::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--soft);transition:translate .15s}.switch:checked{background:var(--glaze);border-color:var(--glaze)}.switch:checked::after{translate:20px;background:var(--onglaze)}
-main.in>*{animation:in .28s cubic-bezier(.1,.9,.2,1)}@keyframes in{from{opacity:0;translate:0 14px}}
+main.in>:not(.tabs){animation:in .28s cubic-bezier(.1,.9,.2,1)}@keyframes in{from{opacity:0;translate:0 14px}}
 main.in .sheet .bar i,main.in .chart i{animation:grow .7s cubic-bezier(.1,.9,.2,1)}@keyframes grow{from{width:0}}main.in .days i{animation:rise .5s cubic-bezier(.1,.9,.2,1) backwards;animation-delay:calc(var(--i)*22ms)}@keyframes rise{from{height:0}}
 canvas.dust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}canvas.dust[hidden]{display:none}
 .sheet.opened{animation:open .3s cubic-bezier(.1,.9,.2,1)}@keyframes open{from{opacity:.2;transform:scaleY(.86)}}.sheet.opened .bar i{animation:grow .55s cubic-bezier(.1,.9,.2,1)}
@@ -200,7 +202,7 @@ const sections={
   large:{name:T`Katta fayllar`,about:T`100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar. Heç biri oldindan belgilanmaydi, özingiz tanlaysiz.`},
   dev:{name:T`Dasturçi axlati`,about:T`Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar.`},
   agents:{name:T`AI nusxalari`,about:T`Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Saqlanmagan işi borlari körsatiladi, lekin tegilmaydi.`},
-  apps:{name:T`Dasturlar`,about:T`Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi.`},
+  apps:{name:T`Dasturlar`,tab:T`Örnatilgan`,about:T`Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi.`},
   startup:{name:T`Birga yonadiganlar`,about:T`Windows yonganda özi oçiladigan dasturlar. Keraksizini öçirsangiz, kompyuter tezroq yonadi. Dasturning özi joyida qoladi, istagan payt qayta yoqasiz.`},
   copies:{name:T`Bir xil fayllar`,about:T`Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi.`},
   alike:{name:T`Öxşaş rasmlar`,about:T`Ketma-ket olingan, kiçraytirilgan yoki messenjerdan qayta kelgan bir xil körinişdagi rasmlar. Ular aynan bir xil emas, rasmni bosib kattaroq köring va özingiz tanlang.`},
@@ -211,6 +213,14 @@ const sections={
   settings:{name:T`Sozlamalar`,about:T`Hammasini istagan payt öçirsa böladi.`},
   basket:{name:T`Savat`,about:T`Çinni köçirgan narsalar. Joy bu yerdan butunlay öçirilgaç böşaydi, ungaça hammasini qaytarsa böladi.`},
 }
+// The menu names eight places; the sections of one place stand as tabs above its page.
+const menu=[
+  {id:"tozalov",sign:"junk",name:T`Tozalov`,tabs:["junk","dev","agents","windows"]},
+  {id:"fayllar",sign:"large",name:T`Fayllar`,tabs:["large","copies","alike","freezer"]},
+  {id:"dasturlar",sign:"apps",name:T`Dasturlar`,tabs:["apps","startup"]},
+  {id:"disk",sign:"map",name:T`Disk`,tabs:["map","history"]},
+]
+const placeOf=v=>menu.find(p=>p.tabs.includes(v))
 let state=null,view=sections[location.hash.slice(1)]?location.hash.slice(1):"all",ticks=new Map,busy=null,level=null,filter="",picked=null,trail=[],scannedAt=null,asked="",answer=null,asking=0
 
 async function get(p,q){const r=await fetch(link(p,q));if(!r.ok)throw r.status;return r.json()}
@@ -429,7 +439,7 @@ const dust=(()=>{
   const middle=()=>{const m=document.getElementById("main").getBoundingClientRect(),w=m.width-380,q=Math.min(w,m.height)*.5;return{left:m.left+w/2-q/2,top:m.top+m.height/2-q/2,width:q,height:q}}
   return{fly,pour,scatter,seen,cube,at,middle}
 })()
-const nav=id=>document.querySelector(`#nav [data-id=${id}]`)
+const nav=id=>document.querySelector(`.tabs [data-id=${id}]`)||document.querySelector(`#nav [data-id=${placeOf(id)?.id||id}]`)
 // What a freshly drawn screen does with its dots. "after" is the work that has just ended, if any.
 function arrive(after,fresh){
   const sheet=document.querySelector(".sheet");if(!sheet)return
@@ -462,11 +472,31 @@ function confirmed(title,text,yes){
 
 function go(v){view=v;draw();if(v==="startup")loadStarters();if(v==="map"&&state.mapped)openMap(trail);document.querySelector(".sheet")?.scrollTo(0,0)}
 
+// What a section holds, for the number beside its name.
+function weight(id){
+  switch(id){
+    case"junk":case"dev":case"large":return sum(of(id))
+    case"agents":return sum(of(id).filter(i=>!i.open))
+    case"copies":return extra()
+    case"alike":return(state.alike||[]).reduce((n,c)=>n+c.spare,0)
+    case"freezer":return(state.ice||[]).reduce((n,i)=>n+i.packed,0)
+    case"basket":return sum(state.basket)
+  }
+  return 0
+}
+function drawTabs(){
+  const p=placeOf(view);if(!p)return null
+  return el("div",{class:"tabs",role:"navigation","aria-label":p.name},p.tabs.map(id=>{const n=weight(id);return el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sections[id].tab||sections[id].name,n?el("small",{},size(n)):null)}))
+}
+
 function drawNav(){
-  const low=state.free/state.total<.1
-  const row=(id,n)=>el("button",{"data-id":id,"aria-current":view===id?"page":null,onclick:()=>go(id)},sign(id),el("span",{},sections[id].name),n?el("small",{},size(n)):null)
+  const low=state.free/state.total<.1,open=placeOf(view);if(open)open.last=view
+  const button=(id,to,here,icon,name,n)=>el("button",{"data-id":id,"aria-current":here?"page":null,onclick:()=>go(to)},sign(icon),el("span",{},name),n?el("small",{},size(n)):null)
+  const row=(id,n)=>button(id,id,view===id,id,sections[id].name,n)
+  // A place opens on the tab that was last looked at.
+  const place=(id,n)=>{const p=menu.find(p=>p.id===id);return button(id,p.last||p.tabs[0],p.tabs.includes(view),p.sign,p.name,n)}
   document.getElementById("nav").replaceChildren(el("h1",{},el("img",{src:link("/belgi.png"),alt:""}),T`Çinni`),
-    row("all"),row("search"),row("junk",sum(of("junk"))),row("large",sum(of("large"))),row("dev",sum(of("dev"))),row("agents",sum(of("agents").filter(i=>!i.open))),row("apps"),row("startup"),row("copies",extra()),row("alike",(state.alike||[]).reduce((n,c)=>n+c.spare,0)),row("freezer",(state.ice||[]).reduce((n,i)=>n+i.packed,0)),row("history"),row("map"),row("windows"),row("basket",sum(state.basket)),row("settings"),
+    row("all"),row("search"),place("tozalov",weight("junk")+weight("dev")+weight("agents")),place("fayllar"),place("dasturlar"),place("disk"),row("basket",weight("basket")),row("settings"),
     state.release?el("button",{class:"fresh",disabled:!!busy,title:(state.release.news||[]).join("\n"),onclick:()=>post("/update")},sign("update"),el("span",{},T`${state.release.version} ga yangilaş`)):"",
     el("div",{class:"disk"},el("b",{},T`${size(state.free)} böş`),
       el("div",{class:"bar"+(low?" low":"")},el("i",{style:`width:${100*(1-state.free/state.total)}%`})),
@@ -959,6 +989,7 @@ function draw(){
   else{
     body=worth(state.outcome)?[drawResult(state.outcome)]:view==="settings"?drawSettings():view==="map"?drawMap():view==="copies"?drawCopies():view==="alike"?drawAlike():view==="basket"?drawBasket():view==="apps"?drawApps():view==="startup"?drawStartup():view==="freezer"?drawFreezer():view==="agents"?drawAgents():view==="search"?drawSearch():view==="history"?drawHistory():!state.scanned?[drawStart()]:view==="all"?[drawAll()]:view==="windows"?drawWindows():drawSection(view)
     if(body.length>1){const o=said(),b=view==="basket"?overdue():null;body.splice(1,0,...[o,b].filter(Boolean))}
+    if(!worth(state.outcome))body.unshift(drawTabs())
   }
   const main=document.getElementById("main")
   ring.set();main.replaceChildren(...body.filter(Boolean));ring.tell();tickBusy()
