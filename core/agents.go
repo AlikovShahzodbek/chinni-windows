@@ -382,11 +382,20 @@ func nested(folder string, depth int) bool {
 // ScanAgents looks for the copies in the folders of agents. Nothing is changed.
 func ScanAgents(w Workspace, progress Progress) []Item {
 	var found []string
+	var mu sync.Mutex
+	add := func(folder string) {
+		mu.Lock()
+		found = append(found, folder)
+		mu.Unlock()
+	}
+	// Many folders at once: one after another takes most of a minute on a full disk.
+	var walks sync.WaitGroup
+	free := make(chan struct{}, 32)
 	var look func(folder string, depth int)
 	look = func(folder string, depth int) {
 		if e, err := Stat(filepath.Join(folder, ".git")); err == nil {
 			if !e.Dir && !e.Link {
-				found = append(found, folder)
+				add(folder)
 			}
 			return
 		}
@@ -402,9 +411,15 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 	}
 	var walk func(folder string, depth int)
 	walk = func(folder string, depth int) {
+		defer walks.Done()
+		if depth > 7 {
+			return
+		}
+		free <- struct{}{}
 		progress(folder, 0)
 		list, err := List(folder)
-		if err != nil || depth > 7 {
+		<-free
+		if err != nil {
 			return
 		}
 		project := false
@@ -440,7 +455,7 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 					continue
 				}
 				if _, _, ok := w.agentOf(at); ok {
-					found = append(found, at)
+					add(at)
 				}
 			}
 		}
@@ -453,7 +468,8 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 				continue
 			}
 			if _, ok := w.projectRoot(next); ok {
-				walk(next, depth+1)
+				walks.Add(1)
+				go walk(next, depth+1)
 			}
 		}
 	}
@@ -461,9 +477,12 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 	for _, r := range w.roots() {
 		if !seen[strings.ToLower(r)] {
 			seen[strings.ToLower(r)] = true
-			walk(r, 0)
+			walks.Add(1)
+			go walk(r, 0)
 		}
 	}
+	walks.Wait()
+	sort.Strings(found)
 	items := make([]Item, len(found))
 	var wg sync.WaitGroup
 	turn := make(chan struct{}, 4)
