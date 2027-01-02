@@ -48,7 +48,7 @@ func Check(w Workspace, it Item, p Piece) error {
 		}
 		base = root
 	} else if it.place == Agents {
-		root, _, ok := w.agentCopy(p.Path)
+		root, _, ok := w.agentOf(p.Path)
 		if !ok {
 			return ErrOutside
 		}

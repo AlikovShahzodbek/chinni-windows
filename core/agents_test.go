@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -228,5 +229,102 @@ func TestOnlyFoldersOfAgents(t *testing.T) {
 		if _, _, ok := p.w.agentCopy(bad); ok {
 			t.Fatal(bad)
 		}
+	}
+}
+
+// A lock of Claude Code counts only while the process that took it is there. Any other lock always does.
+func TestLockOfClaude(t *testing.T) {
+	c := exec.Command(gitProgram(), "--version")
+	if err := c.Run(); err != nil {
+		t.Skip("no git here")
+	}
+	dead := strconv.Itoa(c.Process.Pid)
+	for reason, free := range map[string]bool{
+		"claude agent agent-a1b2 (pid " + dead + ")":                      true,
+		"claude session brave-fox (pid " + dead + " start 638)":           true,
+		"claude agent agent-a1b2 (pid " + strconv.Itoa(os.Getpid()) + ")": false,
+		"claude session brave-fox (pid 0)":                                false,
+		"claude session brave-fox":                                        false,
+		"flesh (pid " + dead + ")":                                        false,
+		"claude agent x (pid " + dead + "), tegmang":                      false,
+		"": false,
+	} {
+		// The reason would make a path too long for Windows.
+		t.Run(strconv.Itoa(len(reason)), func(t *testing.T) {
+			p, copy := newAgentPC(t)
+			p.git(p.repo, "worktree", "lock", "--reason", reason, copy)
+			it := p.one()
+			if it.Ticked != free || it.Open == free {
+				t.Fatalf("%+v", it)
+			}
+			if !free {
+				return
+			}
+			b, err := MoveAway(p.w, it)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Erase(p.w, b.ID, nil); err != nil || strings.Contains(p.git(p.repo, "worktree", "list"), "worktrees/brave-fox") {
+				t.Fatal("the project still remembers it", err)
+			}
+		})
+	}
+}
+
+// Claude can be told to keep its copies in another folder. Only its own branches are taken from there.
+func TestCopiesInAFolderOfChoice(t *testing.T) {
+	p, _ := newAgentPC(t)
+	there2 := filepath.Join(p.w.Home, "nusxalar", "dokon", "tez-tulki")
+	p.git(p.repo, "worktree", "add", "-q", "-b", "claude/tez-tulki", there2)
+	p.git(p.repo, "worktree", "add", "-q", "-b", "meniki", filepath.Join(p.w.Home, "nusxalar", "dokon", "meniki"))
+	p.git(p.repo, "worktree", "add", "-q", "-b", "claude/yashirin", filepath.Join(p.w.Local, "yashirin"))
+	p.rest(there2)
+	list := ScanAgents(p.w, still)
+	if len(list) != 2 {
+		t.Fatalf("%+v", list)
+	}
+	for _, it := range list {
+		if it.Verdict != Safe || it.Group != "Claude Code" {
+			t.Fatalf("%+v", it)
+		}
+		b, err := MoveAway(p.w, it)
+		if err != nil || there(it.Path) {
+			t.Fatal(it.Name, err)
+		}
+		if err := PutBack(p.w, b.ID); err != nil || p.git(it.Path, "status", "--porcelain") != "" {
+			t.Fatal(it.Name, err)
+		}
+	}
+}
+
+func TestLevelsOfCopies(t *testing.T) {
+	for name, c := range map[string]struct {
+		do      func(p agentPC, copy string)
+		days    int
+		verdict Verdict
+	}{
+		"recent":   {func(agentPC, string) {}, 2, Review},
+		"built":    {func(p agentPC, c string) { p.write(filepath.Join(c, "dist", "a.js"), "1") }, 10, Safe},
+		"allowed":  {func(p agentPC, c string) { p.write(filepath.Join(c, ".claude", "settings.local.json"), "{}") }, 10, Safe},
+		"handmade": {func(p agentPC, c string) { p.write(filepath.Join(c, "x", "dist", "a.js"), "1") }, 10, Review},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := newAgentPC(t)
+			p.write(filepath.Join(p.repo, "package.json"), `{"scripts":{"build":"vite build"}}`)
+			p.write(filepath.Join(p.repo, ".gitignore"), "dist/\n.claude/\n")
+			p.git(p.repo, "add", "-A")
+			p.git(p.repo, "commit", "-qm", "ikki")
+			p.git(p.repo, "push", "-q", "origin", "main")
+			copy := filepath.Join(p.repo, ".claude", "worktrees", "ikkinchi")
+			p.git(p.repo, "worktree", "add", "-q", "-b", "claude/ikkinchi", copy)
+			c.do(p, copy)
+			then := time.Now().AddDate(0, 0, -c.days)
+			filepath.Walk(copy, func(f string, _ os.FileInfo, _ error) error { return os.Chtimes(f, then, then) })
+			for _, it := range ScanAgents(p.w, still) {
+				if it.Path == copy && (it.Open || it.Verdict != c.verdict || it.Ticked != (c.verdict == Safe)) {
+					t.Fatalf("%+v", it)
+				}
+			}
+		})
 	}
 }

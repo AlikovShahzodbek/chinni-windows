@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"chinni/core"
@@ -162,6 +163,11 @@ func watch(w core.Workspace) {
 	safe := int64(0)
 	for _, it := range core.Scan(w, nil) {
 		if it.Ticked {
+			safe += it.Size
+		}
+	}
+	for _, it := range core.ScanAgents(w, func(string, int64) {}) {
+		if it.Ticked && strings.EqualFold(filepath.VolumeName(it.Path), filepath.VolumeName(w.Drive)) {
 			safe += it.Size
 		}
 	}

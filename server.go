@@ -417,11 +417,19 @@ func (s *server) at(path string, bytes int64, isTotal bool) {
 }
 
 func (s *server) scan() {
+	// Git takes its time over the copies of agents, so both go at once.
+	var agents []core.Item
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		agents = core.ScanAgents(s.w, func(p string, n int64) { s.at(p, n, false) })
+	}()
 	items := core.Scan(s.w, func(p string, n int64) { s.at(p, n, false) })
+	<-done
 	hints := core.Hints(s.w, binSize(s.w.Drive))
 	now := time.Now()
 	s.mu.Lock()
-	s.items, s.hints, s.scanned = items, hints, &now
+	s.items, s.agents, s.hints, s.scanned = items, agents, hints, &now
 	s.mu.Unlock()
 }
 

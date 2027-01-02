@@ -1,6 +1,7 @@
 {
-  "version": "0.7.0",
+  "version": "0.8.0",
   "news": [
+    "Claude va boşqa agentlar qoldirgan nusxalar (worktree) endi umumiy tekşiruvda topiladi va uç darajaga ajratiladi: xavfsiz, ehtiyot böling, xavfli. Xavfsizlari oldindan belgilanadi, xavflisiga tegilmaydi.",
     "Menyu yengillaşdi: 16 ta qator örniga 8 ta. Yaqin bölimlar bitta joyga yiğildi va sahifa tepasida yonma-yon turadi, heç biri olib taşlanmadi.",
     "Çinni endi oddiy özbek yozuvida (sh, ch, oʻ), rus va ingliz tillarida ham gapiradi. Tilni Sozlamalarda tanlaysiz.",
     "Yangi bölim: Windows bilan birga yonadigan dasturlar. Keraksizini bir bosişda öçirib qöyasiz, istagan payt qayta yoqasiz.",
@@ -8,6 +9,7 @@
     "Öxşaş rasmlarni topadi: ketma-ket olinganlari va kiçraytirilgan nusxalari yonma-yon körsatiladi, keraksizini tanlaysiz."
   ],
   "news_ru": [
+    "Копии (worktree), оставленные Claude и другими агентами, теперь находит общая проверка и делит на три уровня: безопасно, осторожно, опасно. Безопасные отмечены заранее, опасные не трогаем.",
     "Меню стало легче: 8 строк вместо 16. Близкие разделы собраны вместе и переключаются вверху страницы, ничего не убрано.",
     "Chinni теперь говорит по-русски и по-английски, а также обычным узбекским письмом. Язык выбирается в Настройках.",
     "Новый раздел «Автозагрузка»: программы, которые запускаются с Windows. Лишнее отключается одним нажатием, включить обратно можно в любой момент.",
@@ -15,6 +17,7 @@
     "Находит похожие фото: сделанные подряд и уменьшенные копии показаны рядом, вы выбираете ненужные."
   ],
   "news_en": [
+    "Copies (worktrees) left by Claude and other agents are now found by the main check and sorted into three levels: safe, careful, risky. Safe ones are ticked beforehand, risky ones are left alone.",
     "A lighter menu: 8 rows instead of 16. Related sections now sit together as tabs at the top of the page, and nothing was removed.",
     "Chinni now speaks Russian and English, and Uzbek in its ordinary spelling. Choose the language in Settings.",
     "New section, Startup apps: programs that start with Windows. Switch off the ones you don’t need with one click, and back on any time.",

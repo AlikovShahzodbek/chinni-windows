@@ -123,10 +123,15 @@ function Sinov-Git { & git.exe -c user.name=s -c user.email=s@s -c core.autocrlf
 Sinov-Git -C $repo init -b main; [IO.File]::WriteAllText("$repo\a.js", 'salom'); Sinov-Git -C $repo add -A; Sinov-Git -C $repo commit -m bir
 Sinov-Git -C $repo worktree add -b claude/toza "$repo\.claude\worktrees\toza"; Sinov-Git -C $repo worktree add -b claude/band "$repo\.claude\worktrees\band"
 [IO.File]::WriteAllText("$repo\.claude\worktrees\band\yangi ğ.js", 'saqlanmagan')
+# Birini tugagan Claude jarayoni qulflab ketgan, birini hali işlayotgani (şu PowerShell).
+$eski = Start-Process cmd.exe '/c exit' -PassThru -Wait -WindowStyle Hidden; $pid1 = $eski.Id; $eski.Dispose()
+Sinov-Git -C $repo worktree lock --reason "claude session toza (pid $pid1)" "$repo\.claude\worktrees\toza"
+Sinov-Git -C $repo worktree add -b claude/jonli "$repo\.claude\worktrees\jonli"; Sinov-Git -C $repo worktree lock --reason "claude session jonli (pid $PID)" "$repo\.claude\worktrees\jonli"
 Get-ChildItem "$repo\.claude\worktrees" -Recurse -Force | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-9) }
-$s = Ask '/agents'
+$s = Ask '/scan'
 $s.agents | ForEach-Object { Write-Host "     $($_.name) | $($_.note)" }
 $toza = $s.agents | Where-Object name -eq 'dokon: toza'; $band = $s.agents | Where-Object name -eq 'dokon: band'
+Must (($s.agents | Where-Object name -eq 'dokon: jonli').open -and $toza.ticked -and $toza.verdict -eq 'safe') 'umumiy tekşiruv nusxalarni topdi, eski qulf hisobga olinmadi, jonlisi band'
 Must (-not $toza.open -and $band.open -and $band.note -like '*yangi ğ.js*') 'saqlanmagan işi bor nusxa ajratildi'
 $s = Ask '/clean' @{ ids = @($toza.id, $band.id) }
 Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and (Test-Path "$repo\.claude\worktrees\band\yangi ğ.js")) "faqat toza nusxa köçdi: $($s.outcome.failed.reason)"
