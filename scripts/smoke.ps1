@@ -121,6 +121,8 @@ $repo = "$user\ishlar\dokon"; New-Item -ItemType Directory -Force $repo | Out-Nu
 # PowerShell katta-kiçik harfni ajratmaydi: "Git" degan funksiya özini özi çaqirardi.
 function Sinov-Git { & git.exe -c user.name=s -c user.email=s@s -c core.autocrlf=false @args 2>&1 | Out-Null; if ($LASTEXITCODE) { throw "XATO: git $args" } }
 Sinov-Git -C $repo init -b main; [IO.File]::WriteAllText("$repo\a.js", 'salom'); Sinov-Git -C $repo add -A; Sinov-Git -C $repo commit -m bir
+# Serversiz loyihada hamma commit “yuborilmagan” bölib, nusxa “ehtiyot böling” ga tuşardi.
+Sinov-Git init --bare "$root\server.git"; Sinov-Git -C $repo remote add origin "$root\server.git"; Sinov-Git -C $repo push origin main
 Sinov-Git -C $repo worktree add -b claude/toza "$repo\.claude\worktrees\toza"; Sinov-Git -C $repo worktree add -b claude/band "$repo\.claude\worktrees\band"
 [IO.File]::WriteAllText("$repo\.claude\worktrees\band\yangi ğ.js", 'saqlanmagan')
 # Birini tugagan Claude jarayoni qulflab ketgan, birini hali işlayotgani (şu PowerShell).
