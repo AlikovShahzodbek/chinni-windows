@@ -140,3 +140,19 @@ func TestUninstallingLeadsToTheLeftovers(t *testing.T) {
 		t.Fatalf("%+v", s.outcome)
 	}
 }
+
+// The scan does not wait for the copies of agents, but fills their list by itself.
+func TestTheScanLooksForCopiesToo(t *testing.T) {
+	s := newServer(core.Sandbox(t.TempDir()), "k", "h:1")
+	if ask(s, http.MethodPost, "/scan", "k", s.host, "", "{}") != 200 {
+		t.Fatal("refused")
+	}
+	idle(t, s)
+	for i := 0; i < 200; i++ {
+		if st := s.state(); !st.Seeking && st.Agents != nil {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("never found out")
+}

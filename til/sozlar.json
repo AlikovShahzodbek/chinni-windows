@@ -271,6 +271,8 @@
     "Röyxatni tuziş": ["Составить список", "Make the list"],
     "Nimani qidiramiz?": ["Что ищем?", "What are we looking for?"],
     "Nusxalar hali qidirilmagan": ["Копии ещё не искали", "Copies have not been looked for yet"],
+    "Bir-ikki daqiqa ketişi mumkin. Ungaça boşqa bölimlardan foydalanavering.": ["Может занять минуту-две. Пока пользуйтесь другими разделами.", "This may take a minute or two. Meanwhile the other sections are ready to use."],
+    "Qidirilmoqda": ["Идёт поиск", "Looking"],
     "Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.": ["В каждой через git проверяется, нет ли несохранённых файлов или коммитов, которые есть только здесь.", "Each one is checked with git for unsaved files and for commits that exist only there."],
     "Muzda turganlar": ["В морозилке", "In the freezer"],
     "Loyiha öz joyida turibdi, muzdagi nusxasi ortiqça bölişi mumkin": ["Проект на своём месте, замороженная копия может быть лишней", "The project is in its place, so the frozen copy may not be needed"],

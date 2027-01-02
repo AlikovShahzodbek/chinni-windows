@@ -33,14 +33,15 @@ function Open-App {
 function State { Invoke-RestMethod "$base/state" -Headers $key }
 function Ask($path, $body = @{}) {
   $r = Invoke-RestMethod "$base$path" -Method Post -Headers $key -Body ($body | ConvertTo-Json)
-  $began = Get-Date; $told = 0; $last = ""
+  $script:ready = 0; $began = Get-Date; $told = 0; $last = ""
   do {
     Start-Sleep -Milliseconds 200; $s = State; $gone = ((Get-Date) - $began).TotalSeconds
     if ($s.busy -and $gone -gt $told + 15) { $told = $gone; Write-Host ("     {0:n0} s, {1:n2} GB, {2}" -f $gone, ($s.busy.bytes / 1GB), $s.busy.path) }
     # Sekin bölsa mayli, lekin töxtab qolmasin.
-    $now = "$($s.busy.bytes) $($s.busy.path)"; if ($now -ne $last) { $last = $now; $moved = Get-Date }
+    $now = "$($s.busy.bytes) $($s.busy.path)"; if ($now -ne $last -or $s.seeking) { $last = $now; $moved = Get-Date }
     if (((Get-Date) - $moved).TotalSeconds -gt 60 -or $gone -gt 600) { throw "XATO: $path tugamadi" }
-  } while ($s.busy)
+    if (-not $s.busy -and -not $script:ready) { $script:ready = $gone }
+  } while ($s.busy -or $s.seeking)
   Must $r.ok "POST $path"; $s
 }
 function Shot($name) {
@@ -265,7 +266,7 @@ $env:CHINNI_TRIAL = $null
 $env:CHINNI_SANDBOX = $null
 $local = $env:LOCALAPPDATA
 Open-App
-$t = Get-Date; $s = Ask '/scan'; Write-Host ("haqiqiy tekshiruv: {0:n1} s, {1} ta" -f ((Get-Date) - $t).TotalSeconds, $s.items.Count)
+$t = Get-Date; $s = Ask '/scan'; Write-Host ("haqiqiy tekshiruv: {0:n1} s, nusxalar bilan {1:n1} s, {2} ta" -f $ready, ((Get-Date) - $t).TotalSeconds, $s.items.Count)
 $t = Get-Date; $s = Ask '/apps'
 Write-Host ("haqiqiy dasturlar: {0:n1} s, {1} ta, {2} tasini öçirsa böladi" -f ((Get-Date) - $t).TotalSeconds, $s.apps.Count, @($s.apps | Where-Object removable).Count)
 $s.apps | Select-Object -First 25 | ForEach-Object { Write-Host ("     {0,8:n0} MB  {1} | {2} | {3}" -f ($_.size / 1MB), $_.name, $_.publisher, $_.removable) }

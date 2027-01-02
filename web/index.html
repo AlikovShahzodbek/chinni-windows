@@ -666,11 +666,11 @@ function drawResult(o){
 
 function drawAll(){
   const c=chosen("all"),w=sum(state.hints||[]),full=sum(state.basket)
-  const line=(id,n)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},n?size(n):T`Toza`),sign("go"))
+  const line=(id,n,say)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},say||(n?size(n):T`Toza`)),sign("go"))
   const more=trend()
   return home(said(),overdue(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},T`böş`)),
     el("p",{},c.length?T`${c.length} ta keraksiz narsa topildi, ularni olsa böladi. `:full?T`Tozalangan narsalar Savatda, joyi hali böşamagan. `:T`Bexatar tozalanadigan narsa qolmadi. `,more?more.trim()+" ":null,el("button",{class:"words",onclick:()=>post("/scan")},T`Qayta tekşiriş`)),
-    drawScore(),line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),of("agents").length?line("agents",weight("agents")):null,line("large",sum(of("large"))),line("windows",w),
+    drawScore(),line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),state.seeking||of("agents").length?line("agents",weight("agents"),state.seeking?T`Qidirilmoqda`:null):null,line("large",sum(of("large"))),line("windows",w),
     c.length?el("button",{class:"go",onclick:()=>clean("all")},T`Tozalaş (${size(sum(c))})`):null,
     full?el("button",{class:c.length?"plain":"go",onclick:()=>erase(state.basket)},T`Savatni böşatiş (${size(full)})…`):null,
     c.length?el("small",{class:"sub"},T`Avval Savatga köçadi, u yerdan qaytarsa böladi.`):null)
@@ -890,6 +890,7 @@ function drawSearch(){
 
 function drawAgents(){
   const s=sections.agents,button=name=>el("button",{class:state.agents?"words":"go",onclick:()=>post("/agents")},name)
+  if(state.seeking)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Agentlar nusxalari tekşirilmoqda`),T`Bir-ikki daqiqa ketişi mumkin. Ungaça boşqa bölimlardan foydalanavering.`))]
   if(!state.agents)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Nusxalar hali qidirilmagan`),T`Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.`,el("br"),button(T`Qidiriş`)))]
   const body=drawSection("agents");body[0]=head(s.name,s.about+" ",button(T`Qayta qidiriş`));return body
 }
