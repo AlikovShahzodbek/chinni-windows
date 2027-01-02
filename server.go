@@ -92,6 +92,8 @@ type State struct {
 	Ice  []core.Ice  `json:"ice"`
 	// Agents is null until the copies of agents have been looked for.
 	Agents []core.Item `json:"agents"`
+	// Seeking: they are being looked for behind the window.
+	Seeking bool `json:"seeking"`
 	// Indexed is null until the files have been listed for the search.
 	Indexed *time.Time `json:"indexed"`
 	Days    []core.Day `json:"days"`
@@ -129,6 +131,7 @@ type server struct {
 	days    []core.Day
 	cold    []core.Cold
 	agents  []core.Item
+	seeking bool
 	index   *core.Index
 
 	// source is where new versions come from, exe the program itself.
@@ -278,7 +281,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(x.Find(s.w, ask.What, rows, time.Now()))
 		return
 	case "/agents":
-		ok = s.run("agents", func() {
+		s.mu.Lock()
+		already := s.seeking
+		s.mu.Unlock()
+		ok = already || s.run("agents", func() {
 			found := core.ScanAgents(s.w, func(p string, n int64) { s.at(p, n, false) })
 			s.mu.Lock()
 			s.agents = found
@@ -376,7 +382,7 @@ func (s *server) state() State {
 		items = []core.Item{}
 	}
 	return State{Version: version, Drive: strings.TrimSuffix(s.w.Drive, string(filepath.Separator)), Total: total, Free: free, Scanned: s.scanned, Items: items, Hints: s.hints,
-		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Alike: s.alike, Unread: s.unread, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Indexed: indexed,
+		Basket: basket, Busy: s.busy, Outcome: s.outcome, Mapped: s.mapped, Took: s.took, Copies: s.copies, Alike: s.alike, Unread: s.unread, Apps: s.apps, Remains: s.remains, LeftBy: s.leftBy, History: s.history, Watch: on, Tray: icon, TrayAt: where, Days: s.days, Cold: s.cold, Ice: ice, Agents: s.agents, Seeking: s.seeking, Indexed: indexed,
 		Overdue: overdue, Remind: len(overdue) > 0 && now.Sub(m.Later) >= core.LaterFor, Updates: !m.NoUpdates, Looking: s.looking, Release: release}
 }
 
@@ -422,7 +428,27 @@ func (s *server) scan() {
 	now := time.Now()
 	s.mu.Lock()
 	s.items, s.hints, s.scanned = items, hints, &now
+	begin := !s.seeking
+	s.seeking = true
 	s.mu.Unlock()
+	if begin {
+		go s.seek()
+	}
+}
+
+// seek looks for the copies of agents after the scan. They may lie anywhere on the disks, so it takes much longer,
+// and the window does not wait: whatever is cleaned meanwhile is asked about again before it moves.
+func (s *server) seek() {
+	found := []core.Item{}
+	for _, it := range core.ScanAgents(s.w, func(string, int64) {}) {
+		if core.Exists(it.Path) {
+			found = append(found, it)
+		}
+	}
+	s.mu.Lock()
+	s.agents, s.seeking = found, false
+	s.mu.Unlock()
+	s.changed()
 }
 
 func (s *server) draw() {

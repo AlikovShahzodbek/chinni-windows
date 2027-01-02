@@ -33,14 +33,15 @@ function Open-App {
 function State { Invoke-RestMethod "$base/state" -Headers $key }
 function Ask($path, $body = @{}) {
   $r = Invoke-RestMethod "$base$path" -Method Post -Headers $key -Body ($body | ConvertTo-Json)
-  $began = Get-Date; $told = 0; $last = ""
+  $script:ready = 0; $began = Get-Date; $told = 0; $last = ""
   do {
     Start-Sleep -Milliseconds 200; $s = State; $gone = ((Get-Date) - $began).TotalSeconds
     if ($s.busy -and $gone -gt $told + 15) { $told = $gone; Write-Host ("     {0:n0} s, {1:n2} GB, {2}" -f $gone, ($s.busy.bytes / 1GB), $s.busy.path) }
     # Sekin bölsa mayli, lekin töxtab qolmasin.
-    $now = "$($s.busy.bytes) $($s.busy.path)"; if ($now -ne $last) { $last = $now; $moved = Get-Date }
+    $now = "$($s.busy.bytes) $($s.busy.path)"; if ($now -ne $last -or $s.seeking) { $last = $now; $moved = Get-Date }
     if (((Get-Date) - $moved).TotalSeconds -gt 60 -or $gone -gt 600) { throw "XATO: $path tugamadi" }
-  } while ($s.busy)
+    if (-not $s.busy -and -not $script:ready) { $script:ready = $gone }
+  } while ($s.busy -or $s.seeking)
   Must $r.ok "POST $path"; $s
 }
 function Shot($name) {
@@ -121,12 +122,19 @@ $repo = "$user\ishlar\dokon"; New-Item -ItemType Directory -Force $repo | Out-Nu
 # PowerShell katta-kiçik harfni ajratmaydi: "Git" degan funksiya özini özi çaqirardi.
 function Sinov-Git { & git.exe -c user.name=s -c user.email=s@s -c core.autocrlf=false @args 2>&1 | Out-Null; if ($LASTEXITCODE) { throw "XATO: git $args" } }
 Sinov-Git -C $repo init -b main; [IO.File]::WriteAllText("$repo\a.js", 'salom'); Sinov-Git -C $repo add -A; Sinov-Git -C $repo commit -m bir
+# Serversiz loyihada hamma commit “yuborilmagan” bölib, nusxa “ehtiyot böling” ga tuşardi.
+Sinov-Git init --bare "$root\server.git"; Sinov-Git -C $repo remote add origin "$root\server.git"; Sinov-Git -C $repo push origin main
 Sinov-Git -C $repo worktree add -b claude/toza "$repo\.claude\worktrees\toza"; Sinov-Git -C $repo worktree add -b claude/band "$repo\.claude\worktrees\band"
 [IO.File]::WriteAllText("$repo\.claude\worktrees\band\yangi ğ.js", 'saqlanmagan')
+# Birini tugagan Claude jarayoni qulflab ketgan, birini hali işlayotgani (şu PowerShell).
+$eski = Start-Process cmd.exe '/c exit' -PassThru -Wait -WindowStyle Hidden; $pid1 = $eski.Id; $eski.Dispose()
+Sinov-Git -C $repo worktree lock --reason "claude session toza (pid $pid1)" "$repo\.claude\worktrees\toza"
+Sinov-Git -C $repo worktree add -b claude/jonli "$repo\.claude\worktrees\jonli"; Sinov-Git -C $repo worktree lock --reason "claude session jonli (pid $PID)" "$repo\.claude\worktrees\jonli"
 Get-ChildItem "$repo\.claude\worktrees" -Recurse -Force | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-9) }
-$s = Ask '/agents'
+$s = Ask '/scan'
 $s.agents | ForEach-Object { Write-Host "     $($_.name) | $($_.note)" }
 $toza = $s.agents | Where-Object name -eq 'dokon: toza'; $band = $s.agents | Where-Object name -eq 'dokon: band'
+Must (($s.agents | Where-Object name -eq 'dokon: jonli').open -and $toza.ticked -and $toza.verdict -eq 'safe') 'umumiy tekşiruv nusxalarni topdi, eski qulf hisobga olinmadi, jonlisi band'
 Must (-not $toza.open -and $band.open -and $band.note -like '*yangi ğ.js*') 'saqlanmagan işi bor nusxa ajratildi'
 $s = Ask '/clean' @{ ids = @($toza.id, $band.id) }
 Must ($s.outcome.count -eq 1 -and $s.outcome.failed.Count -eq 1 -and (Test-Path "$repo\.claude\worktrees\band\yangi ğ.js")) "faqat toza nusxa köçdi: $($s.outcome.failed.reason)"
@@ -258,7 +266,7 @@ $env:CHINNI_TRIAL = $null
 $env:CHINNI_SANDBOX = $null
 $local = $env:LOCALAPPDATA
 Open-App
-$t = Get-Date; $s = Ask '/scan'; Write-Host ("haqiqiy tekshiruv: {0:n1} s, {1} ta" -f ((Get-Date) - $t).TotalSeconds, $s.items.Count)
+$t = Get-Date; $s = Ask '/scan'; Write-Host ("haqiqiy tekshiruv: {0:n1} s, nusxalar bilan {1:n1} s, {2} ta" -f $ready, ((Get-Date) - $t).TotalSeconds, $s.items.Count)
 $t = Get-Date; $s = Ask '/apps'
 Write-Host ("haqiqiy dasturlar: {0:n1} s, {1} ta, {2} tasini öçirsa böladi" -f ((Get-Date) - $t).TotalSeconds, $s.apps.Count, @($s.apps | Where-Object removable).Count)
 $s.apps | Select-Object -First 25 | ForEach-Object { Write-Host ("     {0,8:n0} MB  {1} | {2} | {3}" -f ($_.size / 1MB), $_.name, $_.publisher, $_.removable) }

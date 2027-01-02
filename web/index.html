@@ -43,6 +43,7 @@ header p{margin:4px 0 0;color:var(--soft);max-width:64ch}
 .sheet{background:var(--sheet);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);overflow:auto;min-height:0;margin-bottom:22px}
 .group{background:var(--head);padding:8px 20px;font-size:12px;font-weight:600;color:var(--soft);display:flex;justify-content:space-between;position:sticky;top:0;z-index:1}
 .row{display:flex;align-items:center;gap:16px;padding:12px 20px;width:100%;border-top:1px solid var(--line)}
+.risk::before{content:"●";margin-right:8px}.r0::before{color:var(--r6)}.r1::before{color:#d99a00}.r2::before{color:var(--warn)}
 .group+.row,.row:first-child{border-top:0}
 label.row,button.row{cursor:pointer}label.row:hover,button.row:hover{background:var(--hover)}
 .row .t{flex:1;min-width:0}
@@ -201,7 +202,7 @@ const sections={
   junk:{name:T`Keraksiz fayllar`,about:T`Yiğilib qolgan vaqtinça fayllar. Ilovalar ularni özi qayta yaratadi, oçiq turganlarinikiga tegilmaydi.`},
   large:{name:T`Katta fayllar`,about:T`100 MB dan kattalari va Yuklanmalardagi eski örnatuvçilar. Heç biri oldindan belgilanmaydi, özingiz tanlaysiz.`},
   dev:{name:T`Dasturçi axlati`,about:T`Paketlar keşi, emulyatorlar, kod muharrirlari va AI vositalaridan qolgan narsalar.`},
-  agents:{name:T`AI nusxalari`,about:T`Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Saqlanmagan işi borlari körsatiladi, lekin tegilmaydi.`},
+  agents:{name:T`AI nusxalari`,about:T`Claude Code, Cursor, Codex kabi agentlar loyihaning alohida nusxasida işlab, uni qoldirib ketadi. Har biri git orqali tekşirilib, xavfiga qarab uçga ajratiladi. Xavfsizlari oldindan belgilangan.`},
   apps:{name:T`Dasturlar`,tab:T`Örnatilgan`,about:T`Dasturni öz öçirgiçi olib taşlaydi, keyin Çinni undan qolgan papkalarni topadi. Qoldiqlar Savatga köçadi, dasturning özi esa Savatga tuşmaydi.`},
   startup:{name:T`Birga yonadiganlar`,about:T`Windows yonganda özi oçiladigan dasturlar. Keraksizini öçirsangiz, kompyuter tezroq yonadi. Dasturning özi joyida qoladi, istagan payt qayta yoqasiz.`},
   copies:{name:T`Bir xil fayllar`,about:T`Mazmuni aynan bir xil fayllar, nomi boşqa bölsa ham topiladi. Öçirişdan oldin baytma-bayt soliştiriladi, oxirgi nusxa heç qaçon ketmaydi.`},
@@ -232,7 +233,9 @@ const ticked=it=>ticks.has(it.id)?ticks.get(it.id):it.ticked
 const of=s=>s==="agents"?state.agents||[]:state.items.filter(i=>i.section===s)
 // What comes free when one of each set stays.
 const extra=()=>(state.copies||[]).reduce((n,c)=>n+c.size*(c.files.length-1),0)
-const chosen=s=>s==="alike"?(state.alike||[]).flatMap(c=>c.files).filter(ticked):s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="search"?(answer?.items||[]).filter(i=>!i.open&&ticks.get(i.id)):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):state.items.filter(i=>(s==="all"||i.section===s)&&ticked(i))
+const chosen=s=>s==="alike"?(state.alike||[]).flatMap(c=>c.files).filter(ticked):s==="apps"?(state.remains||[]).filter(ticked):s==="copies"?(state.copies||[]).flatMap(c=>c.files).filter(ticked):s==="search"?(answer?.items||[]).filter(i=>!i.open&&ticks.get(i.id)):s==="agents"?of(s).filter(i=>!i.open&&ticked(i)):s==="all"?[...state.items,...of("agents").filter(i=>!i.open)].filter(ticked):state.items.filter(i=>i.section===s&&ticked(i))
+// The copies of agents may lie on another disk, which the ring and the score say nothing about.
+const onDrive=i=>i.section!=="agents"||i.path.toUpperCase().startsWith(state.drive.toUpperCase())
 
 // The disk as 2370 dots, each the same share of it. Dots move only when bytes have: what is cleaned leaves the ring
 // for the orbit of the basket, what is erased from there comes back as free space.
@@ -252,7 +255,7 @@ const ring=(()=>{
   // How the disk is divided now. While something is being moved, the bytes moved so far are counted already.
   function sizes(){
     const here=x=>(x.path||"").toUpperCase().startsWith(state.drive.toUpperCase()),used=state.total-state.free
-    let basket=sum(state.basket.filter(here)),junk=state.scanned?sum(chosen("all")):0,open=state.free
+    let basket=sum(state.basket.filter(here)),junk=state.scanned?sum(chosen("all").filter(onDrive)):0,open=state.free
     const moved=busy&&!busy.of?busy.bytes:0
     if(moved&&busy.what==="clean"){const n=Math.min(moved,used-basket);basket+=n;junk=Math.max(0,junk-n)}
     if(moved&&busy.what==="erase"){const n=Math.min(moved,basket);basket-=n;open+=n}
@@ -575,7 +578,7 @@ function marks(free=state.free,waste=null){
   if(pace!==null)parts.push({name:T`Töliş tezligi`,most:15,got:15*pace,text:f.days<0?T`Disk tölib borayotgani yöq`:f.days>60?T`Ikki oydan köpga yetadi`:T`Şu tezlikda ${Math.max(1,f.days)} kunga yetadi`})
   return{sum:Math.round(100*parts.reduce((n,p)=>n+p.got,0)/parts.reduce((n,p)=>n+p.most,0)),parts}
 }
-const spare=()=>sum(state.items.filter(i=>i.ticked&&!i.open)),oldWindows=()=>sum((state.hints||[]).filter(h=>["bin","old","update"].includes(h.id)))
+const spare=()=>sum([...state.items,...of("agents")].filter(i=>i.ticked&&!i.open&&onDrive(i))),oldWindows=()=>sum((state.hints||[]).filter(h=>["bin","old","update"].includes(h.id)))
 const leftovers=()=>spare()+sum(state.basket)+oldWindows()
 // The one thing that would lift it most.
 function nextStep(){
@@ -663,11 +666,11 @@ function drawResult(o){
 
 function drawAll(){
   const c=chosen("all"),w=sum(state.hints||[]),full=sum(state.basket)
-  const line=(id,n)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},n?size(n):T`Toza`),sign("go"))
+  const line=(id,n,say)=>el("button",{class:"row",onclick:()=>go(id)},sign(id),el("div",{class:"t"},el("b",{},sections[id].name)),el("div",{class:"n"},say||(n?size(n):T`Toza`)),sign("go"))
   const more=trend()
   return home(said(),overdue(),el("h2",{class:"free"},el("span",{id:"free"})," ",el("em",{},T`böş`)),
     el("p",{},c.length?T`${c.length} ta keraksiz narsa topildi, ularni olsa böladi. `:full?T`Tozalangan narsalar Savatda, joyi hali böşamagan. `:T`Bexatar tozalanadigan narsa qolmadi. `,more?more.trim()+" ":null,el("button",{class:"words",onclick:()=>post("/scan")},T`Qayta tekşiriş`)),
-    drawScore(),line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),line("large",sum(of("large"))),line("windows",w),
+    drawScore(),line("junk",sum(of("junk"))),line("dev",sum(of("dev"))),state.seeking||of("agents").length?line("agents",weight("agents"),state.seeking?T`Qidirilmoqda`:null):null,line("large",sum(of("large"))),line("windows",w),
     c.length?el("button",{class:"go",onclick:()=>clean("all")},T`Tozalaş (${size(sum(c))})`):null,
     full?el("button",{class:c.length?"plain":"go",onclick:()=>erase(state.basket)},T`Savatni böşatiş (${size(full)})…`):null,
     c.length?el("small",{class:"sub"},T`Avval Savatga köçadi, u yerdan qaytarsa böladi.`):null)
@@ -708,15 +711,17 @@ function foot(s){
     el("button",{class:"go",disabled:!c.length,onclick:()=>clean(s)},T`Tozalaş`))
 }
 
+// How much would be lost with a copy of an agent.
+const risks=[T`Xavfsiz: öçirsa böladi`,T`Ehtiyot böling: avval körib çiqing`,T`Xavfli: işi yöqolişi mumkin, tegilmaydi`],risk=i=>i.open?2:i.verdict==="safe"?0:1
 function drawSection(s){
-  const items=of(s),groups=new Map
-  for(const i of items)groups.has(i.group)?groups.get(i.group).push(i):groups.set(i.group,[i])
+  const own=s==="agents",items=own?[...of(s)].sort((a,b)=>risk(a)-risk(b)||b.size-a.size):of(s),groups=new Map
+  for(const i of items){const g=own?risks[risk(i)]:tr(i.group);groups.has(g)?groups.get(g).push(i):groups.set(g,[i])}
   const sheet=el("div",{class:"sheet"})
   for(const[g,a]of groups){
-    sheet.append(el("div",{class:"group"},el("span",{},tr(g)),el("span",{},size(sum(a)))))
+    sheet.append(el("div",{class:"group"},el("span",{class:own?"risk r"+risk(a[0]):null},own?`${g} (${a.length})`:g),el("span",{},size(sum(a)))))
     for(const i of a)sheet.append(el("label",{class:"row"},
       el("input",{type:"checkbox",checked:ticked(i),disabled:i.open,onchange:e=>{ticks.set(i.id,e.target.checked);drawNav();document.querySelector("footer").replaceWith(foot(s))}}),
-      el("div",{class:"t"},el("b",{title:i.path},nameOf(i)),el("span",{class:i.open?"warn":null},tr(i.note))),
+      el("div",{class:"t"},el("b",{title:i.path},nameOf(i)),el("span",{class:i.open?"warn":null},(own?i.group+". ":"")+tr(i.note))),
       el("div",{class:"n"},size(i.size),el("small",{},date(i.lastUsed))),
       el("button",{class:"see",title:T`Papkada körsatiş`,"aria-label":T`Papkada körsatiş`,onclick:e=>{e.preventDefault();post("/show",{what:i.id})}},sign("see"))))
   }
@@ -885,6 +890,7 @@ function drawSearch(){
 
 function drawAgents(){
   const s=sections.agents,button=name=>el("button",{class:state.agents?"words":"go",onclick:()=>post("/agents")},name)
+  if(state.seeking)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Agentlar nusxalari tekşirilmoqda`),T`Bir-ikki daqiqa ketişi mumkin. Ungaça boşqa bölimlardan foydalanavering.`))]
   if(!state.agents)return[head(s.name,s.about),el("div",{class:"sheet"},el("div",{class:"empty"},el("b",{},T`Nusxalar hali qidirilmagan`),T`Har birida saqlanmagan fayl yoki faqat şu yerda qolgan commit bor-yöqligi git orqali tekşiriladi.`,el("br"),button(T`Qidiriş`)))]
   const body=drawSection("agents");body[0]=head(s.name,s.about+" ",button(T`Qayta qidiriş`));return body
 }

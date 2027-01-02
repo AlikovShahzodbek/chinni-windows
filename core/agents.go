@@ -3,11 +3,13 @@ package core
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,8 +20,14 @@ import (
 // Agents such as Claude Code, Cursor and Codex work in a copy of a project of their own, a git worktree, and leave it behind.
 // A copy is offered only after git itself says that all of it is kept elsewhere: anything unsaved, or any doubt, and it stays.
 
+// Three levels: what git fully keeps is safe and ticked, what the person may miss has a note and waits for them,
+// and what would be lost for good is shown but cannot be chosen.
+
 // Agents is both the section and the place of these copies.
 const Agents = "agents"
+
+// recent is no reason to keep it, only to ask.
+const recent = "Oxirgi uç kunda işlatilgan, suhbati davom etayotgan bölişi mumkin"
 
 const (
 	restAfter = 3 * day
@@ -66,6 +74,47 @@ func (w Workspace) agentCopy(target string) (root, agent string, ok bool) {
 		return "", "", false
 	}
 	return "", "", false
+}
+
+// claudeBranch begins the branches that Claude makes for its copies.
+const claudeBranch = "ref: refs/heads/claude/"
+
+// agentOf also knows the copies of Claude in a folder the person chose in its settings. There the names tell nothing:
+// git has to have it as a copy, on a branch that Claude made.
+func (w Workspace) agentOf(target string) (root, agent string, ok bool) {
+	if root, agent, ok = w.agentCopy(target); ok {
+		return root, agent, true
+	}
+	if root, ok = w.projectRoot(target); !ok {
+		return "", "", false
+	}
+	c, err := openCopy(target)
+	if err != nil || !strings.HasPrefix(readLine(filepath.Join(c.record, "HEAD")), claudeBranch) {
+		return "", "", false
+	}
+	return root, "Claude Code", true
+}
+
+// claudeLock is what Claude Code writes when it locks a copy for the time it works there.
+var claudeLock = regexp.MustCompile(`^claude (?:agent|session) .+ \(pid ([0-9]{1,10})(?: start [^()]+)?\)$`)
+
+// locked tells whether the copy is held. A lock of Claude Code is over when the process that took it is:
+// a closed window or a crash leaves the lock behind. Any other lock was set by somebody on purpose.
+func locked(record string) bool {
+	file := filepath.Join(record, "locked")
+	e, err := Stat(file)
+	if os.IsNotExist(err) {
+		return false
+	}
+	if err != nil {
+		return true
+	}
+	m := claudeLock.FindStringSubmatch(readLine(file))
+	if m == nil {
+		return true
+	}
+	pid, err := strconv.ParseUint(m[1], 10, 32)
+	return err != nil || pid == 0 || !ended(uint32(pid), e.Modified)
 }
 
 // roots are the home folder, the other disks and the disk of Windows, in the order in which a path is looked for in them.
@@ -144,17 +193,29 @@ func git(folder, stdin string, args ...string) (string, error) {
 
 // Made again by the tool of that name, wherever it lies.
 var remade = map[string]bool{"node_modules": true, ".next": true, ".nuxt": true, ".turbo": true, ".parcel-cache": true, ".svelte-kit": true, ".angular": true, ".vite": true, "__pycache__": true, ".pytest_cache": true, ".mypy_cache": true,
-	".ruff_cache": true, ".venv": true, ".tox": true, ".gradle": true, ".dart_tool": true, ".expo": true}
+	"coverage": true, ".nyc_output": true, ".ruff_cache": true, ".venv": true, ".tox": true, ".gradle": true, ".dart_tool": true, ".expo": true}
 
 // Made again only where the file of the tool stands beside it. A bare "build" may hold hours of somebody's work.
 var remadeBy = map[string][]string{"target": {"cargo.toml", "pom.xml"}, "build": {"build.gradle", "build.gradle.kts", "pubspec.yaml"}}
+
+// builds tells whether package.json has a command that makes the folder dist again.
+func builds(folder string) bool {
+	data, err := os.ReadFile(long(filepath.Join(folder, "package.json")))
+	var p struct {
+		Scripts map[string]string `json:"scripts"`
+	}
+	return err == nil && json.Unmarshal(data, &p) == nil && p.Scripts["build"] != ""
+}
+
+// claudeAllows is where Claude Code notes the commands it was allowed in this copy. It means nothing without the copy.
+const claudeAllows = ".claude/settings.local.json"
 
 var remadeFiles = map[string]bool{".ds_store": true, "thumbs.db": true, "desktop.ini": true, "next-env.d.ts": true}
 
 // inspect asks git about everything that would be lost with this copy. An error means that it has to stay.
 // Otherwise it tells what the person should know first; with nothing to tell the copy is safe to clean.
 func (c copyOfRepo) inspect() (note string, err error) {
-	if Exists(filepath.Join(c.record, "locked")) {
+	if locked(c.record) {
 		return "", errLocked
 	}
 	for _, n := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-merge", "rebase-apply", "sequencer"} {
@@ -242,8 +303,22 @@ func (c copyOfRepo) spare(name string) bool {
 	base := strings.ToLower(path.Base(name))
 	full := filepath.Join(c.path, filepath.FromSlash(name))
 	if dir {
-		if remade[base] {
+		if remade[base] || (base == "dist" && builds(filepath.Dir(full))) {
 			return true
+		}
+		if name == ".claude" {
+			// Ignored as a whole: look at each thing in it.
+			list, err := List(full)
+			for _, e := range list {
+				in := name + "/" + e.Name
+				if e.Dir && !e.Link {
+					in += "/"
+				}
+				if !c.spare(in) {
+					return false
+				}
+			}
+			return err == nil
 		}
 		for _, f := range remadeBy[base] {
 			if Exists(filepath.Join(filepath.Dir(full), f)) {
@@ -256,7 +331,7 @@ func (c copyOfRepo) spare(name string) bool {
 		m, err := MeasureTree(full)
 		return err == nil && !m.Partial && m.Size == 0
 	}
-	if remadeFiles[base] || strings.HasSuffix(base, ".pyc") || strings.HasSuffix(base, ".tsbuildinfo") {
+	if name == claudeAllows || remadeFiles[base] || strings.HasSuffix(base, ".pyc") || strings.HasSuffix(base, ".tsbuildinfo") {
 		return true
 	}
 	if e, err := Stat(full); err != nil {
@@ -307,11 +382,20 @@ func nested(folder string, depth int) bool {
 // ScanAgents looks for the copies in the folders of agents. Nothing is changed.
 func ScanAgents(w Workspace, progress Progress) []Item {
 	var found []string
+	var mu sync.Mutex
+	add := func(folder string) {
+		mu.Lock()
+		found = append(found, folder)
+		mu.Unlock()
+	}
+	// Many folders at once: one after another takes most of a minute on a full disk.
+	var walks sync.WaitGroup
+	free := make(chan struct{}, 32)
 	var look func(folder string, depth int)
 	look = func(folder string, depth int) {
 		if e, err := Stat(filepath.Join(folder, ".git")); err == nil {
 			if !e.Dir && !e.Link {
-				found = append(found, folder)
+				add(folder)
 			}
 			return
 		}
@@ -327,9 +411,15 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 	}
 	var walk func(folder string, depth int)
 	walk = func(folder string, depth int) {
+		defer walks.Done()
+		if depth > 7 {
+			return
+		}
+		free <- struct{}{}
 		progress(folder, 0)
 		list, err := List(folder)
-		if err != nil || depth > 7 {
+		<-free
+		if err != nil {
 			return
 		}
 		project := false
@@ -352,6 +442,23 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 				}
 			}
 		}
+		if project {
+			records, _ := List(filepath.Join(folder, ".git", "worktrees"))
+			for _, r := range records {
+				record := filepath.Join(folder, ".git", "worktrees", r.Name)
+				back := readLine(filepath.Join(record, "gitdir"))
+				if back == "" {
+					continue
+				}
+				at := filepath.Dir(from(record, back))
+				if _, _, known := w.agentCopy(at); known {
+					continue
+				}
+				if _, _, ok := w.agentOf(at); ok {
+					add(at)
+				}
+			}
+		}
 		if project && depth > 0 {
 			return
 		}
@@ -361,7 +468,8 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 				continue
 			}
 			if _, ok := w.projectRoot(next); ok {
-				walk(next, depth+1)
+				walks.Add(1)
+				go walk(next, depth+1)
 			}
 		}
 	}
@@ -369,9 +477,12 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 	for _, r := range w.roots() {
 		if !seen[strings.ToLower(r)] {
 			seen[strings.ToLower(r)] = true
-			walk(r, 0)
+			walks.Add(1)
+			go walk(r, 0)
 		}
 	}
+	walks.Wait()
+	sort.Strings(found)
 	items := make([]Item, len(found))
 	var wg sync.WaitGroup
 	turn := make(chan struct{}, 4)
@@ -403,7 +514,7 @@ func ScanAgents(w Workspace, progress Progress) []Item {
 }
 
 func (w Workspace) agentItem(folder string) Item {
-	_, agent, ok := w.agentCopy(folder)
+	_, agent, ok := w.agentOf(folder)
 	m, err := MeasureTree(folder)
 	if !ok || err != nil {
 		return Item{}
@@ -429,10 +540,13 @@ func (w Workspace) agentItem(folder string) Item {
 		return it
 	}
 	it.found = note
-	if it.Note = note; note == "" {
-		it.Note = "Hamma işi asosiy loyihada saqlangan"
-		it.Verdict = Safe
-		it.Ticked = time.Since(m.Newest) > restAfter
+	switch {
+	case note != "":
+		it.Note = note
+	case time.Since(m.Newest) < restAfter:
+		it.Note = recent
+	default:
+		it.Note, it.Verdict, it.Ticked = "Hamma işi asosiy loyihada saqlangan", Safe, true
 	}
 	return it
 }
@@ -470,7 +584,7 @@ func forget(common, folder string) {
 	for _, e := range list {
 		record := filepath.Join(common, "worktrees", e.Name)
 		back := readLine(filepath.Join(record, "gitdir"))
-		if back == "" || !Same(filepath.Dir(from(record, back)), folder) || Exists(filepath.Join(record, "locked")) {
+		if back == "" || !Same(filepath.Dir(from(record, back)), folder) || locked(record) {
 			continue
 		}
 		log, err := os.ReadFile(long(filepath.Join(record, "logs", "HEAD")))
@@ -497,7 +611,8 @@ func forget(common, folder string) {
 				return
 			}
 		}
-		_, _ = git(common, "", "worktree", "remove", "--force", folder)
+		// Twice: once for the missing folder, once for a lock whose owner is gone.
+		_, _ = git(common, "", "worktree", "remove", "--force", "--force", folder)
 		return
 	}
 }
